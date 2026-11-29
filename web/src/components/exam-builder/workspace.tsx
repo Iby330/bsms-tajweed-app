@@ -39,7 +39,7 @@ import { reloadPaper } from "@/lib/exam-builder/live-actions";
 import { addBankQuestion, addCustomItem } from "@/lib/exam-builder/new-question-actions";
 import { freshView, guessSectionKind, type DrawerView } from "@/lib/exam-builder/drawer";
 import { usedLabel } from "@/lib/exam-builder/labels";
-import { formatMarks, paperTotal } from "@/lib/exam-builder/numbering";
+import { formatMarks, paperTotal, questionCount as countQuestions } from "@/lib/exam-builder/numbering";
 import type { LoadedPaper } from "@/lib/exam-builder/queries";
 import type { SnippetWord } from "@/lib/exam-builder/quran-lines";
 import type { BankQuestion, Paper, QuestionKind, Result, SectionKind, Topic } from "@/lib/exam-builder/types";
@@ -423,8 +423,9 @@ export function Workspace({
 
   const ordered = L.orderedSections(sections);
   const total = paperTotal(ordered, items);
-  // Every question on the paper, bank or not; a question still being saved is not counted yet.
-  const questionCount = items.filter((i) => !i.id.startsWith("temp-")).length;
+  // Every question on the paper, bank or not; a question still being saved is not counted yet, nor a
+  // recitation practical's ayat (they are marks, as the hifdh table is).
+  const questionCount = countQuestions(ordered, items.filter((i) => !i.id.startsWith("temp-")));
   const addedIds = useMemo(
     () => new Set(items.flatMap((i) => (i.bank_question_id ? [i.bank_question_id] : []))),
     [items],

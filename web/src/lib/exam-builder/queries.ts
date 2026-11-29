@@ -3,7 +3,7 @@ import { cache } from "react";
 import { supabaseServer } from "@/lib/supabase/server";
 import { originalPaths } from "./ayah-proposals";
 import { collectImagePaths, signExamImages } from "./images";
-import { paperTotal } from "./numbering";
+import { paperTotal, questionCount } from "./numbering";
 import { toBankQuestion, toPaper, toPaperItem, toSection, type BankRow } from "./parse";
 import type { BankQuestion, Paper, PaperItem, Section, Topic } from "./types";
 import { isUuid } from "./validate";
@@ -108,18 +108,18 @@ export const loadMyPapers = cache(async (): Promise<PaperSummary[]> => {
   const db = await supabaseServer();
   const { data, error } = await db
     .from("exam_papers")
-    .select("*, owner:profiles!exam_papers_owner_id_fkey(full_name), exam_paper_sections(id, kind, practical), exam_paper_items(section_id, marks)")
+    .select("*, owner:profiles!exam_papers_owner_id_fkey(full_name), exam_paper_sections(id, kind, practical, title), exam_paper_items(section_id, marks)")
     .order("updated_at", { ascending: false })
     .order("created_at", { ascending: false });
   if (error) throw new Error(`Couldn't load your papers: ${error.message}`);
   return (data ?? []).map(({ exam_paper_sections, exam_paper_items, owner, ...row }) => {
     const sections = (exam_paper_sections ?? []).map((s) =>
-      toSection({ ...s, paper_id: row.id, position: 0, title: "" }),
+      toSection({ ...s, paper_id: row.id, position: 0 }),
     );
     const items = exam_paper_items ?? [];
     return {
       ...toPaper(row),
-      itemCount: items.length,
+      itemCount: questionCount(sections, items),
       totalMarks: paperTotal(sections, items),
       ownerName: owner?.full_name ?? null,
     };

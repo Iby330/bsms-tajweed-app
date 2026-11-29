@@ -1,3 +1,4 @@
+import { surahByNumber } from "@/lib/quran/surahs";
 import type { PaperItem, Section } from "./types";
 
 /**
@@ -35,6 +36,42 @@ export function sectionTotal(section: SectionLike, items: Pick<ItemLike, "sectio
 /** "Max Marks": every section's total. Items in a section not on the paper do not count. */
 export function paperTotal(sections: SectionLike[], items: Pick<ItemLike, "section_id" | "marks">[]): number {
   return round1(sections.reduce((sum, s) => sum + sectionTotal(s, items), 0));
+}
+
+/**
+ * A question section that is the paper's practical: a recitation test, such
+ * as Surah al-Fatiha marked ayah by ayah, kept as items so each ayah can show
+ * its words and its mark. Its title says "Practical" (as the hifdh table's
+ * does). Its items are marks, not questions, so counts leave them out.
+ */
+export function isRecitationSection(section: Pick<Section, "kind" | "title">): boolean {
+  return section.kind === "questions" && /\bpractical\b/i.test(section.title);
+}
+
+/**
+ * How many questions the paper has: the items in its question sections. A
+ * recitation practical's ayat are left out, as the hifdh table is, so papers
+ * with either practical compare like for like.
+ */
+export function questionCount(
+  sections: Pick<Section, "id" | "kind" | "title">[],
+  items: Pick<PaperItem, "section_id">[],
+): number {
+  const counted = new Set(sections.filter((s) => s.kind === "questions" && !isRecitationSection(s)).map((s) => s.id));
+  return items.filter((i) => counted.has(i.section_id)).length;
+}
+
+/**
+ * What a recitation practical tests, for the outline: "Surah Al-Fatihah" when
+ * every ayah in it is from one surah, otherwise "Recitation".
+ */
+export function recitationName(
+  section: Pick<Section, "id">,
+  items: Pick<PaperItem, "section_id" | "prompt_quran">[],
+): string {
+  const surahs = new Set(items.filter((i) => i.section_id === section.id && i.prompt_quran).map((i) => i.prompt_quran!.surah));
+  const only = surahs.size === 1 ? surahByNumber([...surahs][0]) : undefined;
+  return only ? `Surah ${only.name}` : "Recitation";
 }
 
 /** 3 → "3", 2.5 → "2.5". Marks are whole or half, never finer. */

@@ -4,14 +4,16 @@
  * The paper's outline, on the right of the builder: the front page, then
  * every section with its questions and marks, and the paper's marks so far.
  * A row takes the paper to that section; a question section's + opens the
- * "Add a question" drawer for it. The practical table shows its marks only.
+ * "Add a question" drawer for it. The practical table shows its marks only;
+ * a recitation practical (Surah al-Fatiha, ayah by ayah) shows what it tests
+ * and its marks, and its ayat are not counted as questions.
  *
  * `strip` is the thin version for when the drawer is open on a narrower
  * screen: a letter and marks per section, so the paper keeps its width.
  */
 import { AlertTriangle, FileText, Plus } from "lucide-react";
 import { sectionLetter } from "@/lib/exam-builder/drawer";
-import { formatMarks, paperTotal, sectionTotal } from "@/lib/exam-builder/numbering";
+import { formatMarks, isRecitationSection, paperTotal, questionCount, recitationName, sectionTotal } from "@/lib/exam-builder/numbering";
 import type { Section } from "@/lib/exam-builder/types";
 import { cn } from "@/lib/utils";
 import { itemsIn, type Item } from "./paper-state";
@@ -41,7 +43,11 @@ function guessedMarks(items: Item[], marklessIds: Set<string>): number {
 
 export function PaperOutline({ sections, items, marklessIds, targetId, locked, onJump, onAdd, heading = true }: OutlineProps) {
   const total = paperTotal(sections, items);
-  const count = items.filter((i) => !i.id.startsWith("temp-")).length;
+  const count = questionCount(sections, items.filter((i) => !i.id.startsWith("temp-")));
+  const recitation = sections.find(isRecitationSection);
+  const practicalNote = sections.some((s) => s.kind === "practical")
+    ? " and the hifdh table"
+    : recitation ? ` and ${recitationName(recitation, items)}` : "";
   return (
     <nav aria-label="Outline of the paper" className="grid gap-2">
       {heading && <h2 className="px-0.5 text-[0.7rem] font-bold tracking-[0.12em] text-muted-foreground uppercase">Outline</h2>}
@@ -80,6 +86,8 @@ export function PaperOutline({ sections, items, marklessIds, targetId, locked, o
               <span className="text-xs text-muted-foreground">
                 {practical
                   ? `Hifdh table · ${plural(marks, "mark", "marks")}`
+                  : isRecitationSection(s)
+                  ? `${recitationName(s, items)} · ${plural(marks, "mark", "marks")}`
                   : `${own.length} ${own.length === 1 ? "question" : "questions"} · ${plural(marks, "mark", "marks")}`}
               </span>
               {guessed > 0 && (
@@ -108,7 +116,7 @@ export function PaperOutline({ sections, items, marklessIds, targetId, locked, o
         <span className="text-[0.7rem] font-bold tracking-[0.12em] text-muted-foreground uppercase">Marks so far</span>
         <span className="text-2xl font-bold tabular-nums" data-testid="outline-total">{formatMarks(total)}</span>
         <span className="text-xs text-muted-foreground">
-          {count} {count === 1 ? "question" : "questions"}{sections.some((s) => s.kind === "practical") ? " and the hifdh table" : ""}
+          {count} {count === 1 ? "question" : "questions"}{practicalNote}
         </span>
       </div>
     </nav>
