@@ -3,8 +3,9 @@ import { notFound } from "next/navigation";
 import { MixedText } from "@/components/app/mixed-text";
 import { OptionList, QuestionPrompt, type RenderQuran } from "@/components/exam-builder/question-prompt";
 import { QuranSnippet } from "@/components/exam-builder/quran-snippet";
+import { shortOptionRow } from "@/lib/exam-builder/option-layout";
 import { namedTitle } from "@/lib/exam-builder/labels";
-import { formatMarks, marksLabel, numberItems, paperTotal, sectionTotal } from "@/lib/exam-builder/numbering";
+import { formatMarks, isRecitationSection, marksLabel, numberItems, paperTotal, sectionTotal } from "@/lib/exam-builder/numbering";
 import { loadPaper, type PaperItemWithImages } from "@/lib/exam-builder/queries";
 import { loadQuranSnippets } from "@/lib/exam-builder/quran";
 import { questionRefs, snippetKey, type SnippetWord } from "@/lib/exam-builder/quran-lines";
@@ -112,6 +113,7 @@ export default async function ExamPrintPage({ params, searchParams }: Props) {
                       number={numbers[item.id]}
                       scheme={scheme}
                       renderQuran={renderQuran}
+                      recitation={isRecitationSection(section)}
                     />
                   ))
               )}
@@ -137,17 +139,22 @@ function Question({
   number,
   scheme,
   renderQuran,
+  recitation = false,
 }: {
   item: PaperItemWithImages;
   number: number | undefined;
   scheme: boolean;
   renderQuran: RenderQuran;
+  /** An ayah of a recitation practical: marked by listening, so it has no written answer to ask for. */
+  recitation?: boolean;
 }) {
   const options = item.kind === "mcq" ? (item.options ?? []) : [];
   // Options that are only Arabic, a picture or typeset words, sit in a row as the pictures did.
   const pictureOptions = options.length > 0 && options.every((o) => (o.image || o.quran) && !o.text.trim());
+  // A letter, a number, "Ayah 3": the options share a row instead of a line each.
+  const rowOptions = !pictureOptions && shortOptionRow(options);
   const answer = scheme ? (item.answer ?? "").trim() : "";
-  const needsAnswer = scheme && (item.kind === "mcq" ? !options.some((o) => o.correct) : !answer);
+  const needsAnswer = scheme && !recitation && (item.kind === "mcq" ? !options.some((o) => o.correct) : !answer);
 
   return (
     <div className="ep-q">
@@ -165,7 +172,7 @@ function Question({
       </div>
 
       {options.length > 0 ? (
-        <div className={pictureOptions ? "ep-options ep-options--pictures" : "ep-options"}>
+        <div className={pictureOptions ? "ep-options ep-options--pictures" : rowOptions ? "ep-options ep-options--row" : "ep-options"}>
           <OptionList options={options} imageUrls={item.imageUrls} showCorrect={scheme} renderQuran={renderQuran} variant="print" />
         </div>
       ) : null}
