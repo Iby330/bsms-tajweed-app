@@ -546,6 +546,18 @@ body::after {
   line-height: 2;
   unicode-bidi: isolate;
 }
+/* An honorific after a name — رضي الله عنه, رضي الله عنها, عليه السلام —
+   set by <MixedText> (`isHonorific`) in Amiri's naskh, as ﷺ is set in
+   Salawat: the UI face draws the ه of عنها as a cut-off loop where it joins
+   the alif, and the Qur'an face drops the dots of رضي's final yā'. Sized to
+   sit in the line like the ﷺ does, not as a quotation. */
+.ar-honorific {
+  font-family: var(--font-amiri), var(--font-arabic), serif;
+  font-size: 1.1em;
+  font-weight: 400;
+  line-height: 1;
+  unicode-bidi: isolate;
+}
 /* An Arabic run quoted mid-sentence, set by <MixedText> only when the line
    also carries English. `unicode-bidi: isolate` already stops the run from
    reordering the Latin around it, but isolation is a bidi rule, not a spatial

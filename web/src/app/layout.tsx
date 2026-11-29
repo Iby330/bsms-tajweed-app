@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import {
   Archivo,
   IBM_Plex_Sans_Arabic,
+  Amiri,
   Amiri_Quran,
   Geist_Mono,
   Fraunces,
@@ -37,6 +38,18 @@ const amiriQuran = Amiri_Quran({
   variable: "--font-amiri-quran",
   subsets: ["arabic"],
   weight: "400",
+});
+
+// The honorifics typed after a name — رضي الله عنه / عنها, عليه السلام —
+// set as calligraphy is meant to set them, the way ﷺ gets "Salawat". In the
+// sans UI face the ه of عنها joins its alif as a cut-off loop ("half a ha"),
+// and الله has no lām-lām-hā ligature. Not preloaded: only a page that shows
+// one of these phrases downloads it.
+const amiri = Amiri({
+  variable: "--font-amiri",
+  subsets: ["arabic"],
+  weight: "400",
+  preload: false,
 });
 
 // Geist Mono has NO Latin Extended at all — not ā, not ū, not ṣ, not ṭ. A
@@ -160,7 +173,7 @@ export default async function RootLayout({
     <html
       lang="en"
       data-brand="navy"
-      className={`${archivo.variable} ${plexArabic.variable} ${amiriQuran.variable} ${geistMono.variable} ${fraunces.variable} h-full${darkOnly ? " dark" : ""}`}
+      className={`${archivo.variable} ${plexArabic.variable} ${amiriQuran.variable} ${amiri.variable} ${geistMono.variable} ${fraunces.variable} h-full${darkOnly ? " dark" : ""}`}
       suppressHydrationWarning
     >
       <body className="min-h-full flex flex-col antialiased">

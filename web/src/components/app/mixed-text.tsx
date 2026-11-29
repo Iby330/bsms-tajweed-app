@@ -26,6 +26,16 @@ const HONORIFIC = /\uFDFA/;
 
 export type Run = { ar: boolean; text: string };
 
+/**
+ * An honorific said after a name — رضي الله عنه / عنها / عنهما / عنهم,
+ * عليه / عليها / عليهم السلام — when it is the whole Arabic run. Set in
+ * `.ar-honorific` (Amiri) rather than the run's usual face. Exported for tests.
+ */
+const HONORIFIC_PHRASE = /^(?:رضي الله (?:عنه|عنها|عنهما|عنهم|عنهن)|(?:عليه|عليها|عليهما|عليهم) (?:السلام|الصلاة والسلام))$/;
+export function isHonorific(text: string): boolean {
+  return HONORIFIC_PHRASE.test(text.trim().replace(/\s+/g, " "));
+}
+
 /** Harakat, sukun, shadda, dagger alif and the Qur'anic annotation marks. */
 const VOWELLED = /[\u064B-\u0652\u0670\u06D6-\u06ED]/;
 
@@ -120,7 +130,10 @@ export function MixedText({
                   key={i}
                   dir="rtl"
                   lang="ar"
-                  className={inlineMix ? `${classFor(run.text)} ar-inline` : classFor(run.text)}
+                  className={(() => {
+                    const face = isHonorific(run.text) ? "ar-honorific" : classFor(run.text);
+                    return inlineMix ? `${face} ar-inline` : face;
+                  })()}
                 >
                   {seatDaggerAlif(run.text)}
                 </span>

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { splitRuns } from "./mixed-text";
+import { isHonorific, splitRuns } from "./mixed-text";
 
 describe("splitRuns", () => {
   it("pure Latin → single LTR run", () => {
@@ -68,5 +68,24 @@ describe("splitRuns", () => {
   it("empty and whitespace-only input", () => {
     expect(splitRuns("")).toEqual([]);
     expect(splitRuns("   ")).toEqual([{ ar: false, text: "   " }]);
+  });
+});
+
+describe("isHonorific", () => {
+  it("is the honorific said after a name, as a whole run", () => {
+    for (const t of ["رضي الله عنه", "رضي الله عنها", " رضي الله عنها ", "رضي الله عنهما", "رضي الله عنهم", "عليه السلام", "عليها السلام", "عليه الصلاة والسلام"]) {
+      expect(isHonorific(t)).toBe(true);
+    }
+  });
+
+  it("is not a verse, a term, or a phrase that only contains one", () => {
+    for (const t of ["ٱلرَّحْمَٰنِ", "مد طبيعي", "قال رضي الله عنه", "رضي الله عنه قال", "السلام عليكم"]) {
+      expect(isHonorific(t)).toBe(false);
+    }
+  });
+
+  it("splits out of an English sentence as its own Arabic run", () => {
+    const runs = splitRuns("What did the year in which Khadija رضي الله عنها passed away become known as?");
+    expect(runs.filter((r) => r.ar).map((r) => isHonorific(r.text))).toEqual([true]);
   });
 });
