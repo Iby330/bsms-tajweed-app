@@ -558,6 +558,20 @@ body::after {
   line-height: 1;
   unicode-bidi: isolate;
 }
+/* An exam question's word or phrase typed on its own line under the
+   question ("Is the ر in the following word heavy or light?\nخَيْر"): it is
+   what the question is about, so it is set like the typeset words other
+   questions show there, large and centred, not at the size of an Arabic
+   word quoted inside a sentence. Beats `.exam-print .ep-sheet .ar-quran`
+   (print.css) on specificity, so the printed paper matches the builder. */
+.exam-q-prompt .block > .ar-quran:only-child,
+.exam-q-prompt .block > .ar-ui:only-child {
+  display: block;
+  text-align: center;
+  font-size: 1.9em;
+  line-height: 1.7;
+  margin-block: 0.15em;
+}
 /* An Arabic run quoted mid-sentence, set by <MixedText> only when the line
    also carries English. `unicode-bidi: isolate` already stops the run from
    reordering the Latin around it, but isolation is a bidi rule, not a spatial
@@ -567,6 +581,11 @@ body::after {
    itself — a verse alone on its line would then carry a stray indent. */
 .ar-inline {
   margin-inline: 0.35em;
+}
+/* …except where punctuation follows it directly: "عليه السلام, so". The
+   line is left to right, so the side facing the comma is the right. */
+.ar-inline.ar-before-punct {
+  margin-right: 0;
 }
 /* A verse being WORKED ON, rather than one being listed or labelled.
    Prompts and options set at 1.35em come out around 20px against the 15px

@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import { seatDaggerAlif } from "@/lib/quran/text";
 
 /**
@@ -124,25 +125,34 @@ export function MixedText({
 
         return (
           <span key={li} className={multi ? "block" : undefined}>
-            {runs.map((run, i) =>
-              run.ar ? (
-                <span
-                  key={i}
-                  dir="rtl"
-                  lang="ar"
-                  className={(() => {
-                    const face = isHonorific(run.text) ? "ar-honorific" : classFor(run.text);
-                    return inlineMix ? `${face} ar-inline` : face;
-                  })()}
-                >
-                  {seatDaggerAlif(run.text)}
-                </span>
-              ) : (
-                <span key={i} dir="ltr">
-                  {run.text}
-                </span>
-              ),
-            )}
+            {runs.map((run, i) => {
+              if (!run.ar) {
+                return (
+                  <span key={i} dir="ltr">
+                    {run.text}
+                  </span>
+                );
+              }
+              // The space after an Arabic run belongs to the English line, not
+              // inside the right-to-left span: there it is drawn at the span's
+              // LEFT edge, doubling the gap before the phrase and leaving none
+              // after it ("Ja'far رضي الله عنهanswered").
+              const word = run.text.trimEnd();
+              const after = run.text.slice(word.length);
+              const face = isHonorific(word) ? "ar-honorific" : classFor(word);
+              // Punctuation straight after the phrase ("عليه السلام, so") sits
+              // against it, as it would after an English word.
+              const punct = !after && /^[,.;:!?)\]]/.test(runs[i + 1]?.text ?? "");
+              const cls = inlineMix ? `${face} ar-inline${punct ? " ar-before-punct" : ""}` : face;
+              return (
+                <Fragment key={i}>
+                  <span dir="rtl" lang="ar" className={cls}>
+                    {seatDaggerAlif(word)}
+                  </span>
+                  {after}
+                </Fragment>
+              );
+            })}
           </span>
         );
       })}

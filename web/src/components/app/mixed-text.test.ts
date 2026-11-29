@@ -1,5 +1,7 @@
 import { describe, it, expect } from "vitest";
-import { isHonorific, splitRuns } from "./mixed-text";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { MixedText, isHonorific, splitRuns } from "./mixed-text";
 
 describe("splitRuns", () => {
   it("pure Latin → single LTR run", () => {
@@ -87,5 +89,25 @@ describe("isHonorific", () => {
   it("splits out of an English sentence as its own Arabic run", () => {
     const runs = splitRuns("What did the year in which Khadija رضي الله عنها passed away become known as?");
     expect(runs.filter((r) => r.ar).map((r) => isHonorific(r.text))).toEqual([true]);
+  });
+});
+
+describe("MixedText spacing", () => {
+  const html = (text: string) => renderToStaticMarkup(createElement(MixedText, { text, variant: "auto" }));
+
+  it("keeps the space after an Arabic phrase outside its right-to-left span", () => {
+    const out = html("Ja'far رضي الله عنه answered");
+    expect(out).toContain('class="ar-honorific ar-inline">رضي الله عنه</span> <span dir="ltr">answered</span>');
+  });
+
+  it("leaves the spaces inside a phrase alone", () => {
+    expect(html("رضي الله عنها")).toContain(">رضي الله عنها</span>");
+  });
+});
+
+describe("MixedText punctuation", () => {
+  it("lets a comma sit against the Arabic phrase before it", () => {
+    const out = renderToStaticMarkup(createElement(MixedText, { text: "'Isa son of Maryam عليه السلام, so the king", variant: "auto" }));
+    expect(out).toContain('class="ar-honorific ar-inline ar-before-punct">عليه السلام</span><span dir="ltr">, so the king</span>');
   });
 });
