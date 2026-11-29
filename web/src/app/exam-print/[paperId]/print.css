@@ -376,18 +376,6 @@ html:has(.exam-print) body::after {
   max-height: 13mm !important;
 }
 
-/* Short options (a letter, a number, "Ayah 3"): one wrapping row, as a
-   printed paper sets them, not a line each (shortOptionRow). */
-.exam-print .ep-options--row .exam-q-options {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  gap: 3pt 11mm;
-}
-.exam-print .ep-options--row .exam-q-options > li + li {
-  margin-top: 0;
-}
-
 /* Mark scheme: the correct option is ticked, bold and boxed. The box and the
    weight carry it on a black-and-white printer; the grey is extra. */
 .exam-print .ep-options .exam-q-options > li:has(> .exam-q-box:not(:empty)) {
@@ -504,10 +492,4 @@ html:has(.exam-print) body::after {
     padding: 0;
     box-shadow: none;
   }
-}
-
-/* In a row, the boxed correct option is only as wide as its own text. */
-.exam-print .ep-options--row .exam-q-options > li:has(> .exam-q-box:not(:empty)) {
-  min-width: 0;
-  padding-inline-end: 2mm;
 }
