@@ -14,7 +14,7 @@ import {
   ArrowDown, ArrowUp, FolderInput, GripVertical, Pencil, Plus, Trash2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { formatMarks, marksLabel } from "@/lib/exam-builder/numbering";
+import { formatMarks, isRecitationSection, marksLabel } from "@/lib/exam-builder/numbering";
 import type { Section } from "@/lib/exam-builder/types";
 import { cn } from "@/lib/utils";
 import { ActionItem, ActionMenu } from "./action-menu";
@@ -76,6 +76,10 @@ function ItemRow({
   const lines = item.kind === "short" ? item.answer_lines : 0;
   const shown = Math.min(lines, 3);
   const label = `question ${number}`;
+  // A recited ayah is marked by ear: it has no written answer to ask for.
+  const section = sections.find((s) => s.id === item.section_id);
+  const recitation = !!section && isRecitationSection(section);
+  const answerBox = showAnswers && !(recitation && !item.answer?.trim());
 
   return (
     <li
@@ -117,7 +121,7 @@ function ItemRow({
         </div>
       )}
 
-      {showAnswers && (
+      {answerBox && (
         <div className="mt-2 ml-9 rounded border border-[#00004d]/30 px-3 py-2 text-sm">
           <span className="font-sans text-[0.7rem] font-semibold tracking-wide text-muted-foreground uppercase">Answer</span>
           <p className="whitespace-pre-line">{item.answer || <em className="text-danger">Answer needed</em>}</p>
