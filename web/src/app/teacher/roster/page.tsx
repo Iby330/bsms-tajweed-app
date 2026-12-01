@@ -8,6 +8,7 @@ import { passRecords } from "@/lib/hifz/roster";
 import { scopeLabel, teacherClass, teacherClasses } from "@/lib/teacher/scope";
 import { sectionsVisibleTo } from "@/lib/sections";
 import { RosterNotice, RosterRemove, type MoveOption } from "@/components/app/roster-remove";
+import { ExamMaxInput } from "@/components/app/exam-max-input";
 import { cn } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
@@ -309,6 +310,24 @@ export default async function Roster() {
           </ul>
 
           {!students?.length && <p className="empty">No students in this class yet.</p>}
+        </div>
+      </div>
+
+      {/* What each term's exam is out of. One number for the whole programme,
+          not this class: it is here because the roster is where marks are kept. */}
+      <div className="field" style={{ marginTop: 1 }}>
+        <div className="box c12">
+          <span className="label">Exam totals</span>
+          <div className="flex flex-wrap gap-x-8 gap-y-4">
+            {terms.map((t) => (
+              <ExamMaxInput key={t.id} termId={t.id} initial={t.exam_max} />
+            ))}
+          </div>
+          <p className="note">
+            What each term&apos;s exam is marked out of, for every class. It saves when you click
+            away from the box, and every student&apos;s exam percentage for that term follows it.
+            Marks already entered stay as they are.
+          </p>
         </div>
       </div>
 
