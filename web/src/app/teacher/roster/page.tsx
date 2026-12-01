@@ -325,8 +325,8 @@ export default async function Roster() {
           </div>
           <p className="note">
             What each term&apos;s exam is usually marked out of. It saves when you click away from
-            the box. A student whose paper had a different total has their own, set beside
-            their mark on their page, and is not changed by this.
+            the box. A student whose paper had a different total has their own, typed with
+            their mark on their page (88/89), and is not changed by this.
           </p>
         </div>
       </div>

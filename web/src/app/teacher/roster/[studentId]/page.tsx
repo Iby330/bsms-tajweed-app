@@ -247,8 +247,8 @@ export default async function StudentRecord({
             </table>
           </div>
           <p className="px-4 pb-4 text-xs text-muted-foreground">
-            Exam marks save when you click away from the box. The second box is what this
-            student&apos;s exam is out of; change it if their paper had a different total. Unsubmitted homework is excluded
+            Exam marks save when you click away from the box. Type the mark, a slash,
+            then what this student&apos;s paper was out of: 88/89. Unsubmitted homework is excluded
             from the average, not counted as zero.
           </p>
         </div>
