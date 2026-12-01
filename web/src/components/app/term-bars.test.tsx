@@ -5,9 +5,9 @@ import { TermBars } from "./term-bars";
 import type { TermProgress } from "@/lib/dashboard/queries";
 
 const terms: TermProgress[] = [
-  { termId: 1, examMax: 50, examScore: 40, hwAvg: 90, termPct: 82 },
-  { termId: 2, examMax: 50, examScore: 35, hwAvg: 80, termPct: 72 },
-  { termId: 3, examMax: 50, examScore: null, hwAvg: 75, termPct: null },
+  { termId: 1, examMax: 50, termExamMax: 50, examOutOf: null, examScore: 40, hwAvg: 90, termPct: 82 },
+  { termId: 2, examMax: 50, termExamMax: 50, examOutOf: null, examScore: 35, hwAvg: 80, termPct: 72 },
+  { termId: 3, examMax: 50, termExamMax: 50, examOutOf: null, examScore: null, hwAvg: 75, termPct: null },
 ];
 
 describe("TermBars", () => {
@@ -37,7 +37,7 @@ describe("TermBars", () => {
 
   it("draws an empty track for a term that has not started", () => {
     const empty: TermProgress[] = [
-      { termId: 1, examMax: 50, examScore: null, hwAvg: null, termPct: null },
+      { termId: 1, examMax: 50, termExamMax: 50, examOutOf: null, examScore: null, hwAvg: null, termPct: null },
     ];
     const { container } = render(<TermBars terms={empty} currentTermId={1} />);
     expect(container.querySelectorAll("[data-part]")).toHaveLength(0);

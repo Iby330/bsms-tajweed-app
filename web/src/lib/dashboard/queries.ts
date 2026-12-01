@@ -115,7 +115,13 @@ export async function getStudentProgress(studentId: string) {
  *  doing right now"; this answers "how has the whole year gone". */
 export type TermProgress = {
   termId: number;
+  /** What this student's exam is out of: their own total where they have
+   *  one (exam_scores.out_of), else the term's. */
   examMax: number;
+  /** The term's usual total, whatever this student's is. */
+  termExamMax: number;
+  /** This student's own total, or null when they follow the term's. */
+  examOutOf: number | null;
   hwAvg: number | null;
   termPct: number | null;
   examScore: number | null;
@@ -129,7 +135,7 @@ export async function getFullProgress(studentId: string) {
     getCachedTerms(),
     db.from("v_termly_avg").select("term_id, hw_avg").eq("student_id", studentId),
     db.from("v_term_pct").select("term_id, term_pct").eq("student_id", studentId),
-    db.from("exam_scores").select("term_id, score").eq("student_id", studentId),
+    db.from("exam_scores").select("term_id, score, out_of").eq("student_id", studentId),
     db.from("v_eoy").select("eoy_pct").eq("student_id", studentId).maybeSingle(),
     db.from("v_hifz_progress").select("passed, target_count, start_surah, pct")
       .eq("student_id", studentId).maybeSingle(),
@@ -154,7 +160,9 @@ export async function getFullProgress(studentId: string) {
     terms: terms.map(
       (t): TermProgress => ({
         termId: t.id,
-        examMax: t.exam_max,
+        examMax: num(examMap.get(t.id)?.out_of) ?? t.exam_max,
+        termExamMax: t.exam_max,
+        examOutOf: num(examMap.get(t.id)?.out_of),
         hwAvg: num(avgMap.get(t.id)?.hw_avg),
         termPct: num(pctMap.get(t.id)?.term_pct),
         examScore: num(examMap.get(t.id)?.score),

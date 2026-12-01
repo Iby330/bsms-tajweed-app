@@ -1076,6 +1076,7 @@ export type Database = {
         Row: {
           entered_at: string | null
           entered_by: string | null
+          out_of: number | null
           score: number
           student_id: string
           term_id: number
@@ -1083,6 +1084,7 @@ export type Database = {
         Insert: {
           entered_at?: string | null
           entered_by?: string | null
+          out_of?: number | null
           score: number
           student_id: string
           term_id: number
@@ -1090,6 +1092,7 @@ export type Database = {
         Update: {
           entered_at?: string | null
           entered_by?: string | null
+          out_of?: number | null
           score?: number
           student_id?: string
           term_id?: number

@@ -5,6 +5,8 @@ import type { TermProgress } from "@/lib/dashboard/queries";
 const term = (over: Partial<TermProgress> = {}): TermProgress => ({
   termId: 1,
   examMax: 50,
+  termExamMax: 50,
+  examOutOf: null,
   hwAvg: null,
   termPct: null,
   examScore: null,

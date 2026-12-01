@@ -313,8 +313,8 @@ export default async function Roster() {
         </div>
       </div>
 
-      {/* What each term's exam is out of. One number for the whole programme,
-          not this class: it is here because the roster is where marks are kept. */}
+      {/* What each term's exam is usually out of, for the whole programme. A
+          student's own total, where theirs differs, is on their page. */}
       <div className="field" style={{ marginTop: 1 }}>
         <div className="box c12">
           <span className="label">Exam totals</span>
@@ -324,9 +324,9 @@ export default async function Roster() {
             ))}
           </div>
           <p className="note">
-            What each term&apos;s exam is marked out of, for every class. It saves when you click
-            away from the box, and every student&apos;s exam percentage for that term follows it.
-            Marks already entered stay as they are.
+            What each term&apos;s exam is usually marked out of. It saves when you click away from
+            the box. A student whose paper had a different total has their own, set beside
+            their mark on their page, and is not changed by this.
           </p>
         </div>
       </div>
