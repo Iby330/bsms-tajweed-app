@@ -14,7 +14,7 @@ export function ExamInput({
     <Input
       type="number" min={0} max={max} step="0.5"
       value={value} disabled={pending}
-      placeholder={`/${max}`}
+      placeholder="mark"
       // the box itself carries a failed save: red, with the reason on hover
       aria-invalid={error ? true : undefined}
       title={error ?? undefined}

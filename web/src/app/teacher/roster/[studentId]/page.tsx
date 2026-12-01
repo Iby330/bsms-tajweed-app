@@ -15,6 +15,7 @@ import { expectedPassed, memorisationList, type Surah } from "@/lib/hifz/pace";
 import { TermBars } from "@/components/app/term-bars";
 import { PaceMarker } from "@/components/app/pace-marker";
 import { ExamInput } from "@/components/app/exam-input";
+import { ExamMaxInput } from "@/components/app/exam-max-input";
 import { StrikeDots, REASON_LABELS } from "@/components/app/strike-dots";
 import { StrikeManager, type StudentStrike } from "@/components/app/strike-manager";
 import { MixedText } from "@/components/app/mixed-text";
@@ -230,13 +231,17 @@ export default async function StudentRecord({
                     </td>
                     <td className="px-2 py-2.5 text-right tabular-nums">{pct(t.hwAvg)}</td>
                     <td className="px-2 py-2.5">
-                      <span className="flex justify-end">
+                      {/* The mark, then what it is out of. Keyed on the total so
+                          the mark's own box picks up a changed limit. */}
+                      <span className="flex flex-wrap items-center justify-end gap-1.5">
                         <ExamInput
+                          key={t.examMax}
                           studentId={studentId}
                           termId={t.termId}
                           max={t.examMax}
                           initial={t.examScore}
                         />
+                        <ExamMaxInput termId={t.termId} initial={t.examMax} compact />
                       </span>
                     </td>
                     <td className="px-4 py-2.5 text-right font-medium tabular-nums max-md:px-3">
@@ -248,7 +253,8 @@ export default async function StudentRecord({
             </table>
           </div>
           <p className="px-4 pb-4 text-xs text-muted-foreground">
-            Exam marks save when you click away from the box. Unsubmitted homework is excluded
+            Exam marks save when you click away from the box. The second box is what the exam
+            is out of: changing it changes that term&apos;s total for every student, not only this one. Unsubmitted homework is excluded
             from the average, not counted as zero.
           </p>
         </div>
