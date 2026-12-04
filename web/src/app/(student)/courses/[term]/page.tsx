@@ -46,8 +46,9 @@ export default async function TermPage({
           <b>Term {term.id}</b>
         </h1>
         <p>
-          {dmy(term.startsOn)} to {dmy(term.endsOn)}. The exam at the end of this term is
-          out of {term.examMax}.
+          {/* No total here: it differs by class and by student (0159, 0160). */}
+          {dmy(term.startsOn)} to {dmy(term.endsOn)}. There is an exam at the end of this
+          term.
         </p>
         <div className="meta">
           <span className="label">

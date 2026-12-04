@@ -558,6 +558,45 @@ export type Database = {
           },
         ]
       }
+      class_exam_totals: {
+        Row: {
+          class_id: string
+          out_of: number
+          term_id: number
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          class_id: string
+          out_of: number
+          term_id: number
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          class_id?: string
+          out_of?: number
+          term_id?: number
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "class_exam_totals_class_id_fkey"
+            columns: ["class_id"]
+            isOneToOne: false
+            referencedRelation: "classes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "class_exam_totals_term_id_fkey"
+            columns: ["term_id"]
+            isOneToOne: false
+            referencedRelation: "terms"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       classes: {
         Row: {
           due_time: string | null
@@ -2730,6 +2769,14 @@ export type Database = {
         Row: {
           pages: number | null
           surah_number: number | null
+        }
+        Relationships: []
+      }
+      v_student_class_exam_max: {
+        Row: {
+          out_of: number | null
+          student_id: string | null
+          term_id: number | null
         }
         Relationships: []
       }

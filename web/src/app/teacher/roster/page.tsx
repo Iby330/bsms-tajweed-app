@@ -91,12 +91,17 @@ export default async function Roster() {
   const admin = (await currentProfile())?.is_admin ?? false;
   if (admin) q = q.in("class_id", (await teacherClasses()).map((c) => c.id));
   else if (mine) q = q.eq("class_id", mine.id);
-  const [{ data: students }, { data: classRows }] = await Promise.all([
+  const [{ data: students }, { data: classRows }, { data: classTotals }] = await Promise.all([
     q.order("full_name"),
     // Every real class, for Remove → Move: where a student can go is their
     // own side minus where they are, worked out per row below.
     db.from("classes").select("id, name, section, teacher_id").in("section", sectionsVisibleTo(mine?.section)).order("name"),
+    // The class's own exam totals (0160), for the panel below.
+    mine
+      ? db.from("class_exam_totals").select("term_id, out_of").eq("class_id", mine.id)
+      : Promise.resolve({ data: [] as { term_id: number; out_of: number }[] }),
   ]);
+  const classMax = new Map((classTotals ?? []).map((r) => [r.term_id, Number(r.out_of)]));
   const ids = (students ?? []).map((s) => s.id);
   const teacherIds = (classRows ?? []).map((c) => c.teacher_id).filter((x): x is string => Boolean(x));
   const { data: teacherRows } = teacherIds.length
@@ -313,20 +318,34 @@ export default async function Roster() {
         </div>
       </div>
 
-      {/* What each term's exam is usually out of, for the whole programme. A
-          student's own total, where theirs differs, is on their page. */}
+      {/* What each term's exam is out of. A class teacher sets their own
+          class's (0160), which moves no other class; a teacher with no class
+          sets the programme's. A student's own total, where theirs differs,
+          is on their page. */}
       <div className="field" style={{ marginTop: 1 }}>
         <div className="box c12">
-          <span className="label">Exam totals</span>
+          <span className="label">Exam totals{mine ? ` · ${mine.name}` : ""}</span>
           <div className="flex flex-wrap gap-x-8 gap-y-4">
-            {terms.map((t) => (
-              <ExamMaxInput key={t.id} termId={t.id} initial={t.exam_max} />
-            ))}
+            {terms.map((t) =>
+              mine ? (
+                <ExamMaxInput
+                  key={t.id}
+                  termId={t.id}
+                  classId={mine.id}
+                  initial={classMax.get(t.id) ?? t.exam_max}
+                  fallback={t.exam_max}
+                />
+              ) : (
+                <ExamMaxInput key={t.id} termId={t.id} initial={t.exam_max} />
+              ),
+            )}
           </div>
           <p className="note">
-            What each term&apos;s exam is usually marked out of. It saves when you click away from
-            the box. A student whose paper had a different total has their own, typed with
-            their mark on their page (88/89), and is not changed by this.
+            {mine
+              ? `What ${mine.name}'s exam is marked out of each term. It changes this class only, and saves when you click away from the box. `
+              : "What each term's exam is usually marked out of, for every class. It saves when you click away from the box. "}
+            A student whose paper had a different total has their own, typed with their mark on
+            their page (88/97), and is not changed by this.
           </p>
         </div>
       </div>

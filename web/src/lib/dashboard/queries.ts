@@ -116,9 +116,10 @@ export async function getStudentProgress(studentId: string) {
 export type TermProgress = {
   termId: number;
   /** What this student's exam is out of: their own total where they have
-   *  one (exam_scores.out_of), else the term's. */
+   *  one (exam_scores.out_of), else `termExamMax`. */
   examMax: number;
-  /** The term's usual total, whatever this student's is. */
+  /** The usual total for this student: their class's for the term
+   *  (class_exam_totals), else the programme's (terms.exam_max). */
   termExamMax: number;
   /** This student's own total, or null when they follow the term's. */
   examOutOf: number | null;
@@ -129,7 +130,7 @@ export type TermProgress = {
 
 export async function getFullProgress(studentId: string) {
   const db = await supabaseServer();
-  const [terms, avgs, pcts, exams, eoy, hifz, strikes] = await Promise.all([
+  const [terms, avgs, pcts, exams, eoy, hifz, strikes, classMax] = await Promise.all([
     // The calendar is the same for everybody and already in the shared cache —
     // reading `terms` again here would be a round trip for rows we hold.
     getCachedTerms(),
@@ -141,6 +142,7 @@ export async function getFullProgress(studentId: string) {
       .eq("student_id", studentId).maybeSingle(),
     db.from("strikes").select("term_id, reason, note, issued_at")
       .eq("student_id", studentId).order("issued_at"),
+    db.from("v_student_class_exam_max").select("term_id, out_of").eq("student_id", studentId),
   ]);
 
   const num = (v: unknown) => (v === null || v === undefined ? null : Number(v));
@@ -155,13 +157,14 @@ export async function getFullProgress(studentId: string) {
   const avgMap = byTerm(avgs.data);
   const pctMap = byTerm(pcts.data);
   const examMap = byTerm(exams.data);
+  const classMaxMap = byTerm(classMax.data);
 
   return {
     terms: terms.map(
       (t): TermProgress => ({
         termId: t.id,
-        examMax: num(examMap.get(t.id)?.out_of) ?? t.exam_max,
-        termExamMax: t.exam_max,
+        examMax: num(examMap.get(t.id)?.out_of) ?? num(classMaxMap.get(t.id)?.out_of) ?? t.exam_max,
+        termExamMax: num(classMaxMap.get(t.id)?.out_of) ?? t.exam_max,
         examOutOf: num(examMap.get(t.id)?.out_of),
         hwAvg: num(avgMap.get(t.id)?.hw_avg),
         termPct: num(pctMap.get(t.id)?.term_pct),
