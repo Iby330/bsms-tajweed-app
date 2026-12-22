@@ -166,7 +166,7 @@ describe("courseIndex", () => {
       .toEqual(["/courses/1/tajweed", "/courses/1/umm_al_kitab", "/courses/3/tajweed"]);
     // All that is left is the series these rows hold no content for at all.
     // Sahabah Stories is not among them: it is in Resources, not a course.
-    expect(locked.map((t) => t.block.series).sort()).toEqual(["qaidah", "tfp"]);
+    expect(locked.map((t) => t.block.series).sort()).toEqual(["behind_the_harf", "qaidah", "tfp"]);
     expect(locked.every((t) => t.block.moduleCount === 0)).toBe(true);
   });
 
@@ -328,11 +328,11 @@ describe("termIndex", () => {
     // Group 2 takes Ghunna (Term 1) and Mudūd (Term 3): neither shows up here.
     // Everything else COURSES names does — "Ṣifāt", "Mabādi'" and "Umm
     // al-Kitāb" all have rows somewhere in the catalogue; "Ṣifāt series",
-    // "Makhārij series" and "Qāʿidah Nūrāniyyah" have none at all, which used
+    // "Behind the Harf" and "Qāʿidah Nūrāniyyah" have none at all, which used
     // to mean no tile for them (the live bug this fixes) — and still get one,
     // by COURSES' own label, not whatever topic name a shared block carries.
     expect(rest.map((t) => t.block.label)).toEqual([
-      "Ṣifāt", "Mabādi'", "Umm al-Kitāb", "Ṣifāt series", "Makhārij series", "Qāʿidah Nūrāniyyah",
+      "Ṣifāt", "Mabādi'", "Umm al-Kitāb", "Ṣifāt series", "Qāʿidah Nūrāniyyah", "Behind the Harf",
     ]);
     expect(rest.some((t) => t.block.series === "ghunna" || t.block.series === "mudood")).toBe(false);
     // A course owns the empty block of the series its lessons will live
@@ -343,7 +343,7 @@ describe("termIndex", () => {
     // off this year.
     const reasonOf = (label: string) => rest.find((t) => t.block.label === label)?.reason;
     expect(reasonOf("Ṣifāt series")).toBe("elsewhere");
-    expect(reasonOf("Makhārij series")).toBe("elsewhere");
+    expect(reasonOf("Behind the Harf")).toBe("elsewhere");
   });
 
   it("shows a series never tied to its course once, as that course, and not to a class taking it", () => {

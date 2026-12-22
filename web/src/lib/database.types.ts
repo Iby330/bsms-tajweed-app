@@ -2971,6 +2971,7 @@ export type Database = {
         | "seerah"
         | "qaidah"
         | "seerah_reflections"
+        | "behind_the_harf"
       session_t: "tajweed" | "hifdh"
       strike_reason: "absence" | "homework" | "conduct"
       sub_status: "draft" | "submitted" | "auto_marked" | "approved"
@@ -3119,6 +3120,7 @@ export const Constants = {
         "seerah",
         "qaidah",
         "seerah_reflections",
+        "behind_the_harf",
       ],
       session_t: ["tajweed", "hifdh"],
       strike_reason: ["absence", "homework", "conduct"],

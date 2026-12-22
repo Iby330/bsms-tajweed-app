@@ -52,12 +52,12 @@ describe("COURSES", () => {
     expect(new Set(sources).size).toBe(sources.length);
   });
 
-  it("marks the two courses the app holds no content for", () => {
+  it("marks the one course the app holds no content for", () => {
     const empty = Object.entries(COURSES)
       .filter(([, c]) => c.source === null)
       .map(([k]) => k)
       .sort();
-    expect(empty).toEqual(["makharij", "sifaat_new"]);
+    expect(empty).toEqual(["sifaat_new"]);
   });
 });
 
@@ -92,6 +92,12 @@ describe("coursesForTerm", () => {
     expect(coursesForTerm("Masjid An-Nabawi", 1)).toEqual(["ghunna", "mudood", "sifaat_old"]);
     expect(coursesForTerm("Masjid Al-Haram", 2)).toEqual(["sifaat_old"]);
     expect(coursesForTerm("Masjid Quba", 3)).toEqual(["mudood", "mabadi"]);
+  });
+
+  it("gives Behind the Harf to An-Nabawi and Zukhruf alone, in Term 2", () => {
+    const takes = Object.keys(CLASS_GROUP).flatMap((name) =>
+      ([1, 2, 3] as const).filter((t) => coursesForTerm(name, t).includes("behind_the_harf")).map((t) => `${name} ${t}`));
+    expect(takes.sort()).toEqual(["Masjid An-Nabawi 2", "Zukhruf 2"]);
   });
 
   it("plans Sahabah Stories for no class: its videos are in Resources", () => {

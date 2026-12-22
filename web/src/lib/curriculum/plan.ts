@@ -3,7 +3,7 @@ import { supabaseAdmin } from "@/lib/supabase/admin";
 import { TERMS, termSessions, type TermId, type Timetable } from "@/lib/attendance/calendar";
 import { ruleName } from "@/lib/lessons/rule-name";
 import { COURSES, coursesForTerm, hasSyllabus, type Course } from "./syllabus";
-import { classItemTerm, classItemWeek, itemHeld, scheduledUnlockAt, type ClassSchedule } from "./tree";
+import { classItemTerm, classItemWeek, itemDates, itemHeld, scheduledUnlockAt, type ClassSchedule } from "./tree";
 import { getClassSchedule } from "./queries";
 import { sectionWeekRows, type SectionWeekRow } from "./section-weeks";
 import { getCachedSectionWeeks } from "@/lib/reference/cached";
@@ -215,6 +215,9 @@ export function planFromLessons(
           return itemsInWeek(listed, all.length, i + 1)
             // met in another term: planned there instead
             .filter((k) => !sc || classItemTerm(schedule!, sc.termId, k, sc.courseId) === sc.termId)
+            // the teacher places these: no empty slots, and none still waiting
+            .filter((k) => !course.teacherPlaced
+              || (k <= all.length && !(sc && itemDates(schedule!, k, sc.courseId)?.held === true)))
             .map((k) => planned(course.label, all, k, sc));
         }),
         ...movedIn.filter((m) => m.week === i + 1)

@@ -354,7 +354,7 @@ export default async function TeacherHomework({
   }
 
   // A course the class takes that has no homework in the app at all — Qāʿidah
-  // Nūrāniyyah, Makhārij, the new Ṣifāt, and Umm al-Kitāb, which has nine
+  // Nūrāniyyah, Behind the Harf, the new Ṣifāt, and Umm al-Kitāb, which has nine
   // lessons and no homework. It gets an empty folder rather than vanishing:
   // Masjid Al-Aqsa's entire year is courses like these, and a blank screen
   // would read as the app being broken rather than as content not existing.

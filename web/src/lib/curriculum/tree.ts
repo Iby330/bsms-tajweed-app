@@ -733,7 +733,7 @@ export function buildTree(
     }
 
     // A scheduled course the app holds NOTHING for — Qāʿidah Nūrāniyyah,
-    // Makhārij, the new Ṣifāt — still gets an entry, empty. Masjid Al-Aqsa's
+    // the new Ṣifāt — still gets an entry, empty. Masjid Al-Aqsa's
     // whole of Term 1 is one such course, and dropping it would leave them a
     // blank screen that reads as the app being broken rather than as content
     // that does not exist yet.

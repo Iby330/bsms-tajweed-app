@@ -36,7 +36,7 @@ export type CourseKey =
   | "sifaat_old"
   | "sifaat_new"
   | "mudood"
-  | "makharij"
+  | "behind_the_harf"
   | "mabadi"
   | "ummul_kitab"
   | "qaidah";
@@ -49,6 +49,11 @@ export type Course = {
    * error — the calendar still names the topic, it just has nothing to link.
    */
   source: { series: string; termId: TermId } | null;
+  /**
+   * The class's teacher places each episode in a week themselves. The calendar
+   * then names only the ones placed, not a numbered slot for every week.
+   */
+  teacherPlaced?: boolean;
 };
 
 export const COURSES: Readonly<Record<CourseKey, Course>> = {
@@ -60,8 +65,12 @@ export const COURSES: Readonly<Record<CourseKey, Course>> = {
   // Not in the app yet. Named so a class's calendar can still say what it is
   // being taught; they gain a source the moment the lessons are created.
   sifaat_new: { label: "Ṣifāt series", source: null },
-  makharij: { label: "Makhārij series", source: null },
   qaidah: { label: "Qāʿidah Nūrāniyyah", source: { series: "qaidah", termId: 1 } },
+  // The makhārij video series, "Makhārij series" and in Term 3 until 2026-12-22.
+  // Each episode is held (0162) until the class's teacher puts it in a week.
+  behind_the_harf: {
+    label: "Behind the Harf", source: { series: "behind_the_harf", termId: 2 }, teacherPlaced: true,
+  },
   // Sahabah Stories, the weekly halaqah, is no course: its videos are in every
   // class's Resources (owner, 2026-10-25; 0121), not a week's work.
 };
@@ -83,7 +92,7 @@ export type GroupId = 1 | 2 | 3 | 4 | 5 | 6;
 export const SYLLABUS: Readonly<Record<GroupId, Readonly<Record<TermId, CourseKey[]>>>> = {
   // Group 1 takes Ghunna, Mudūd and the existing Ṣifāt together in Term 1,
   // several items a week (`class_course_items`); the new Ṣifāt stays in Term 2.
-  1: { 1: ["ghunna", "mudood", "sifaat_old"], 2: ["sifaat_new"], 3: ["makharij", "mabadi"] },
+  1: { 1: ["ghunna", "mudood", "sifaat_old"], 2: ["sifaat_new", "behind_the_harf"], 3: ["mabadi"] },
   2: { 1: ["ghunna", "ummul_kitab"], 2: ["sifaat_old"], 3: ["mudood", "mabadi"] },
   3: { 1: ["ghunna", "ummul_kitab"], 2: ["sifaat_old"], 3: ["mudood", "mabadi"] },
   // Group 4 is the same as group 3, Mabādi' included: settled by the

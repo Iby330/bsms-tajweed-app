@@ -19,7 +19,7 @@
 
 /** Course prefixes that appear before the rule, with or without a number. */
 const PREFIX = new RegExp(
-  String.raw`^\s*(?:tajweed(?:\s+homework)?|umm\s+al[-\s]kitab|the\s+10\s+fundamental\s+principles)` +
+  String.raw`^\s*(?:tajweed(?:\s+homework)?|umm\s+al[-\s]kitab|the\s+10\s+fundamental\s+principles|behind\s+the\s+harf)` +
     String.raw`\s*\d*\s*[:—–-]\s*`,
   "i",
 );

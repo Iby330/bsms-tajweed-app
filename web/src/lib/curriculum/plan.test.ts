@@ -219,6 +219,30 @@ describe("planFromLessons under a class's own item weeks", () => {
   });
 });
 
+describe("planFromLessons with a series the teacher places", () => {
+  const rows = series("behind_the_harf", 2, 1);
+  const schedule = (o: Partial<ClassSchedule>): ClassSchedule => ({
+    courses: [{ courseId: "BH", key: "behind_the_harf", label: "Behind the Harf", termId: 2, position: 2 }],
+    firstUnlockByTerm: { 2: "2027-01-04T13:00:00Z" },
+    ...o,
+  });
+  const weeksOf = (s: ClassSchedule | null) =>
+    planFromLessons(rows, "Masjid An-Nabawi", tt, NOW, "student", s)[2]
+      .flatMap((w) => w.lessons.filter((l) => l.courseLabel === "Behind the Harf").map((l) => [w.number, l.index]));
+
+  it("names nothing while the episode waits to be placed", () => {
+    expect(weeksOf(schedule({
+      itemDates: { BH: { 1: { opensAt: null, dueAt: null, held: true, setBy: null, setAt: "2026-12-22T00:00:00Z" } } },
+    }))).toEqual([]);
+  });
+
+  it("names the episode only in the week it was put in", () => {
+    expect(weeksOf(schedule({ itemWeeks: { BH: { 1: 3 } } }))).toEqual([[3, 1]]);
+    // its own week needs no row: placing it there only lifts the hold
+    expect(weeksOf(schedule({}))).toEqual([[1, 1]]);
+  });
+});
+
 describe("planFromLessons with an item put in another term", () => {
   /** Group 3 takes Ṣifāt in Term 2; its teacher puts Ṣifāt 3 in Term 1 week 8. */
   const schedule: ClassSchedule = {

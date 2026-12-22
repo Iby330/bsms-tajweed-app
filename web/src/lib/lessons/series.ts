@@ -7,6 +7,7 @@ export const SERIES_LABELS: Record<string, string> = {
   seerah: "Sahabah Stories",
   qaidah: "Qāʿidah Nūrāniyyah",
   seerah_reflections: "Seerah",
+  behind_the_harf: "Behind the Harf",
 };
 
 /** Short forms for breadcrumbs and chips, where the full name is too long. */
@@ -17,6 +18,7 @@ export const SERIES_SHORT: Record<string, string> = {
   seerah: "Sahabah",
   qaidah: "Qāʿidah",
   seerah_reflections: "Seerah",
+  behind_the_harf: "Behind the Harf",
 };
 
 /** One line of "what is this course", shown on the course cards. */
@@ -27,6 +29,7 @@ export const SERIES_BLURB: Record<string, string> = {
   seerah: "Stories of the Companions.",
   qaidah: "The Arabic letters: how each one is said, and how to tell them apart.",
   seerah_reflections: "Reflections on the life of the Prophet ﷺ.",
+  behind_the_harf: "The makhārij: where each letter is pronounced from.",
 };
 
 /** Series the programme plans to add but holds nothing for yet. Empty since
@@ -38,7 +41,7 @@ export const SERIES_COMING_SOON = new Set<string>();
  *  Stories (`seerah`) and Seerah (`seerah_reflections`, 0123) are left off:
  *  neither is a course, their videos are in every class's Resources
  *  (2026-10-25), so the catalogue makes no empty block for them. */
-export const SERIES_ORDER = ["tajweed", "umm_al_kitab", "tfp", "qaidah"];
+export const SERIES_ORDER = ["tajweed", "umm_al_kitab", "tfp", "qaidah", "behind_the_harf"];
 
 export function seriesLabel(key: string): string {
   return SERIES_LABELS[key] ?? key;
