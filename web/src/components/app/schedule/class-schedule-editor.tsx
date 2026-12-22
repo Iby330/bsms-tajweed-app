@@ -80,7 +80,10 @@ export function ClassScheduleEditor({ data, canEdit, classParam }: { data: Edito
   const startWeek = (id: number) => nowWeek(id) ?? (id < data.currentTerm ? termOf(id)?.weeks.at(-1)?.number ?? 1 : 1);
   const weekLabel = (termId: number, n: number) => { const d = termOf(termId)?.weeks[n - 1]?.classDate; return d ? `Week ${n} · ${day(`${d}T12:00:00Z`)}` : `Week ${n}`; };
 
-  const termsWith = data.terms.filter((t) => items.some((it) => st(it).termId === t.id));
+  // a term with a course of the class's plan has its tab even with nothing
+  // placed yet: that is where the teacher goes to place it
+  const termsWith = data.terms.filter((t) => items.some((it) => st(it).termId === t.id)
+    || schedule.courses.some((c) => !c.added && c.termId === t.id));
   const [termId, setTermId] = useState(termsWith.some((t) => t.id === data.currentTerm) ? data.currentTerm : termsWith[0]?.id ?? data.currentTerm);
   const termTabs = data.terms.filter((t) => t.id === termId || termsWith.includes(t));
   const [mode, setMode] = useState<Mode>("week");
