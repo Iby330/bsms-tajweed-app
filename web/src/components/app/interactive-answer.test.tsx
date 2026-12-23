@@ -107,15 +107,15 @@ describe("diagram of the five groups", () => {
     position: i, label: `diagram:group_${g}`, value, correct: g === "tongue",
   }));
 
-  it("offers five areas, and shades a pick without naming it", () => {
+  it("offers five areas, and names the one picked", () => {
     const onChange = vi.fn();
     const { container, rerender } = render(<InteractiveAnswer options={groups} selected={[]} onChange={onChange} />);
     expect(screen.getAllByRole("radio")).toHaveLength(5);
     fireEvent.click(screen.getByRole("radio", { name: GROUPS.tongue }));
     expect(onChange).toHaveBeenLastCalledWith([2]);
     rerender(<InteractiveAnswer options={groups} selected={[2]} onChange={onChange} />);
-    expect(container.textContent).toContain("Your answer is shaded");
-    expect(container.textContent).not.toMatch(/tongue/i);
+    expect(container.textContent).toContain(`You picked: ${GROUPS.tongue}`);
+    expect(container.textContent).not.toContain("Answer:");
     fireEvent.click(screen.getByRole("radio", { name: GROUPS.tongue }));
     expect(onChange).toHaveBeenLastCalledWith([]);
   });
