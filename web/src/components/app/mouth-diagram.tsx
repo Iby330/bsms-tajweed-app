@@ -1,6 +1,6 @@
 "use client";
 
-import { REGIONS, regionOf, type Region } from "@/lib/homework/diagram";
+import { GROUPS, groupOf, isGroupDiagram, REGIONS, regionOf, type Group, type Region } from "@/lib/homework/diagram";
 import { cn } from "@/lib/utils";
 
 /**
@@ -31,21 +31,122 @@ const SHAPES: Record<Region, string> = {
 const HEAD = "M150 12 C95 12 62 38 58 78 C56 92 54 100 46 112 L28 134 C26 138 30 141 36 141 L50 142 C48 147 46 151 46 154 C46 158 50 160 54 160 L56 162 C50 165 48 169 48 173 C48 178 52 181 58 182 C56 190 58 200 66 208 C78 218 100 220 116 218 L128 226 L130 298 L236 298 C238 250 262 210 268 160 C274 90 230 12 150 12 Z";
 const TONGUE_FROM_ABOVE = "M270 238 C280 232 300 230 336 234 C340 244 340 256 336 264 C300 268 280 266 270 260 C266 254 266 244 270 238 Z";
 
-export function MouthDiagram({
-  options,
-  selected,
-  onChange,
-  readOnly = false,
-  reveal = false,
-}: {
+type DiagramProps = {
   options: { position: number; label: string; correct?: boolean }[];
   /** At most one position: this is a single-answer question. */
   selected: number[];
   onChange?: (next: number[]) => void;
   readOnly?: boolean;
-  /** Draw the key against the pick. Teacher-side only. */
+  /** Draw the key against the pick: a teacher's view, or a marked paper. */
   reveal?: boolean;
-}) {
+};
+
+export function MouthDiagram(props: DiagramProps) {
+  return isGroupDiagram(props.options) ? <GroupDiagram {...props} /> : <PlaceDiagram {...props} />;
+}
+
+/** The five groups, in paint order: the tongue's edge lies over the hollow's. */
+const GROUP_SHAPES: Record<Group, string> = {
+  nose: SHAPES.nose,
+  mouth_hollow: SHAPES.mouth_hollow,
+  tongue: "M66 172 C78 168 88 165 96 163 C110 159 124 156 138 155 C158 153 176 156 190 160 C194 172 194 186 188 196 C172 196 156 194 142 192 C128 193 114 192 100 190 C88 192 76 190 68 184 Z",
+  throat: "M192 146 L212 146 L218 296 L198 296 L194 198 C196 182 196 168 192 158 Z",
+  lips: SHAPES.lips,
+};
+
+/**
+ * The five main groups. Cropped to the face and neck, because the whole head
+ * leaves the lips too small to hit with a thumb, and each area takes a tap a
+ * little outside its line.
+ *
+ * What was picked is lit up but not named until the paper is marked: the same
+ * homework asks the student to list the groups. A screen reader is told the
+ * name, since the drawing says nothing to it.
+ */
+function GroupDiagram({ options, selected, onChange, readOnly = false, reveal = false }: DiagramProps) {
+  const byGroup = new Map(options.map((o) => [groupOf(o.label)!, o] as const));
+  const nameOf = (o: { label: string } | undefined) => (o ? groupOf(o.label) : null);
+  const picked = nameOf(options.find((o) => selected.includes(o.position)));
+  const key = nameOf(options.find((o) => o.correct));
+  const live = !readOnly && !!onChange;
+
+  const choose = (g: Group) => {
+    if (!live) return;
+    onChange!(picked === g ? [] : [byGroup.get(g)!.position]);
+  };
+
+  return (
+    <div className="space-y-2">
+      <svg
+        viewBox="18 86 232 212"
+        role="radiogroup"
+        aria-label="Diagram of the mouth and throat"
+        className="mx-auto block w-full max-w-md rounded-lg border border-line bg-page"
+      >
+        <path d={HEAD} className="fill-muted/40 stroke-ink" strokeWidth={2} strokeLinejoin="round" />
+        {(Object.keys(GROUP_SHAPES) as Group[]).filter((g) => byGroup.has(g)).map((g) => (
+          <g
+            key={g}
+            role="radio"
+            aria-checked={picked === g}
+            aria-label={GROUPS[g]}
+            tabIndex={live ? 0 : -1}
+            onClick={() => choose(g)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                choose(g);
+              }
+            }}
+            className={cn("group outline-none", live && "cursor-pointer")}
+          >
+            {/* only the lips are small and clear of the rest: a wider band
+                round the others would take their neighbours' taps */}
+            {g === "lips" && <rect x={22} y={143} width={41} height={46} fill="transparent" />}
+            <path
+              d={GROUP_SHAPES[g]}
+              strokeWidth={1.4}
+              strokeLinejoin="round"
+              className={cn(
+                "stroke-ink/70 transition-colors",
+                live && "group-focus-visible:stroke-ink group-focus-visible:[stroke-width:2.8]",
+                !reveal && (picked === g ? "fill-ink/45" : cn("fill-background", live && "group-hover:fill-ink/20")),
+                reveal && picked === g && (key === g ? "fill-ok/55" : "fill-danger/50"),
+                reveal && picked !== g && (key === g ? "fill-miss" : "fill-background"),
+              )}
+            />
+          </g>
+        ))}
+      </svg>
+      <p className="text-xs text-muted-foreground" aria-live="polite">
+        {reveal ? (
+          <>
+            {picked ? (
+              <span className={picked === key ? "text-ok" : "text-danger"}>Picked: {GROUPS[picked]}.</span>
+            ) : (
+              <span className="text-warn">Nothing picked.</span>
+            )}{" "}
+            {picked !== key && key && <>Answer: {GROUPS[key]}.</>}
+          </>
+        ) : picked ? (
+          readOnly ? "Your answer is shaded." : "Your answer is shaded. Tap it again to undo, or tap another area."
+        ) : readOnly ? (
+          "Nothing picked."
+        ) : (
+          "Tap an area on the drawing."
+        )}
+      </p>
+    </div>
+  );
+}
+
+function PlaceDiagram({
+  options,
+  selected,
+  onChange,
+  readOnly = false,
+  reveal = false,
+}: DiagramProps) {
   const byRegion = new Map(
     options.flatMap((o) => {
       const r = regionOf(o.label);

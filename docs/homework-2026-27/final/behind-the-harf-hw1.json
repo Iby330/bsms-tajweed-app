@@ -1,0 +1,150 @@
+{
+ "_source": "Google Doc 1R30Nnhc7vma58aMZTd7Os-VWXfZsoBsBYMyNh1nxEE8 (Behind the Harf, Episode 1), 2026-12-23. The doc gives no marks: 1 per thing asked for, pending the owner. It marks no answer on questions 3 and 4. Question 6 is typed in the doc and tapped on the drawing here (owner). In question 3 the fourth ayah is cut to its opening (owner).",
+ "papers": [
+  {
+   "number": 401,
+   "series": "behind_the_harf",
+   "course": "behind_the_harf",
+   "ordinal": 1,
+   "term": 2,
+   "term1_week": 1,
+   "title": "Definitions, Importance and Intro to Makhārij",
+   "questions": [
+    {
+     "n": 1,
+     "format": "short",
+     "prompt": "List the 3 things we need to understand to master our recitation of the Qur'an.",
+     "points": 3,
+     "rubric": [
+      {
+       "desc": "Produce every letter from its precise articulation point (makhraj)",
+       "marks": 1
+      },
+      {
+       "desc": "Implement and apply every letter's innate and situational characteristics (ṣifāt)",
+       "marks": 1
+      },
+      {
+       "desc": "Understand the relationship between a letter and its neighbours",
+       "marks": 1
+      }
+     ]
+    },
+    {
+     "n": 2,
+     "format": "short",
+     "prompt": "What 2 things does Imam al-Jazarī say we must know before we start reciting the Qur'an?",
+     "points": 2,
+     "rubric": [
+      {
+       "desc": "The articulation points of the letters (makhārij)",
+       "marks": 1
+      },
+      {
+       "desc": "The characteristics of the letters (ṣifāt)",
+       "marks": 1
+      }
+     ]
+    },
+    {
+     "n": 3,
+     "format": "mcq",
+     "prompt": "Which ayah in the Qur'an shows Arabic to be the most elegant of languages?",
+     "points": 1,
+     "options": [
+      {
+       "text": "وَرَتِّلِ ٱلْقُرْءَانَ تَرْتِيلًا",
+       "correct": false
+      },
+      {
+       "text": "بِلِسَانٍ عَرَبِىٍّۢ مُّبِينٍۢ",
+       "correct": true
+      },
+      {
+       "text": "إِنَّا نَحْنُ نَزَّلْنَا ٱلذِّكْرَ وَإِنَّا لَهُۥ لَحَـٰفِظُونَ",
+       "correct": false
+      },
+      {
+       "text": "أَفَلَا يَتَدَبَّرُونَ ٱلْقُرْءَانَ",
+       "correct": false
+      }
+     ]
+    },
+    {
+     "n": 4,
+     "format": "mcq",
+     "prompt": "How many articulation points are there, in Imam al-Jazarī's opinion?",
+     "points": 1,
+     "options": [
+      {
+       "text": "14",
+       "correct": false
+      },
+      {
+       "text": "13",
+       "correct": false
+      },
+      {
+       "text": "15",
+       "correct": false
+      },
+      {
+       "text": "17",
+       "correct": true
+      }
+     ]
+    },
+    {
+     "n": 5,
+     "format": "short",
+     "prompt": "List the 5 main groups of articulation points.",
+     "points": 5,
+     "rubric": [
+      {
+       "desc": "Oral cavity (al-jawf)",
+       "marks": 1
+      },
+      {
+       "desc": "Throat (al-ḥalq)",
+       "marks": 1
+      },
+      {
+       "desc": "Tongue (al-lisān)",
+       "marks": 1
+      },
+      {
+       "desc": "Lips (ash-shafatān)",
+       "marks": 1
+      },
+      {
+       "desc": "Nasal cavity (al-khayshūm)",
+       "marks": 1
+      }
+     ]
+    },
+    {
+     "n": 6,
+     "format": "diagram",
+     "prompt": "Which group has 10 articulation points? Tap it on the drawing.",
+     "points": 1,
+     "diagram": {
+      "answer": "tongue",
+      "groups": true
+     }
+    },
+    {
+     "n": 7,
+     "format": "short",
+     "prompt": "How many letters are in the group ٱلْحَلْق?",
+     "points": 1,
+     "rubric": [
+      {
+       "desc": "6 letters",
+       "marks": 1
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

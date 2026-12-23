@@ -3,7 +3,7 @@ import { describe, it, expect, afterEach, vi } from "vitest";
 import { render, cleanup, fireEvent, screen } from "@testing-library/react";
 import { InteractiveAnswer } from "./interactive-answer";
 import { isInteractive } from "@/lib/homework/interactive";
-import { REGIONS } from "@/lib/homework/diagram";
+import { GROUPS, REGIONS } from "@/lib/homework/diagram";
 
 afterEach(cleanup);
 
@@ -99,6 +99,31 @@ describe("diagram", () => {
   it("names the answer when the pick was wrong", () => {
     render(<InteractiveAnswer options={places} selected={[0]} readOnly reveal />);
     expect(screen.getByText(/Answer: The lips/)).toBeTruthy();
+  });
+});
+
+describe("diagram of the five groups", () => {
+  const groups = Object.entries(GROUPS).map(([g, value], i) => ({
+    position: i, label: `diagram:group_${g}`, value, correct: g === "tongue",
+  }));
+
+  it("offers five areas, and shades a pick without naming it", () => {
+    const onChange = vi.fn();
+    const { container, rerender } = render(<InteractiveAnswer options={groups} selected={[]} onChange={onChange} />);
+    expect(screen.getAllByRole("radio")).toHaveLength(5);
+    fireEvent.click(screen.getByRole("radio", { name: GROUPS.tongue }));
+    expect(onChange).toHaveBeenLastCalledWith([2]);
+    rerender(<InteractiveAnswer options={groups} selected={[2]} onChange={onChange} />);
+    expect(container.textContent).toContain("Your answer is shaded");
+    expect(container.textContent).not.toMatch(/tongue/i);
+    fireEvent.click(screen.getByRole("radio", { name: GROUPS.tongue }));
+    expect(onChange).toHaveBeenLastCalledWith([]);
+  });
+
+  it("names the pick and the answer once marked", () => {
+    render(<InteractiveAnswer options={groups} selected={[1]} readOnly reveal />);
+    expect(screen.getByText(/Picked: The throat/)).toBeTruthy();
+    expect(screen.getByText(/Answer: The tongue/)).toBeTruthy();
   });
 });
 

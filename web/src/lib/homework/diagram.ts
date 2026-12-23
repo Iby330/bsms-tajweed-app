@@ -23,7 +23,34 @@ export const REGIONS = {
 
 export type Region = keyof typeof REGIONS;
 
+/**
+ * The five main groups of articulation points, for a question about the
+ * groups themselves. Same drawing, closer in, with the tongue and the throat
+ * each one place. Labelled `diagram:group_<id>`; a question offers either
+ * these or the places above, never both.
+ */
+export const GROUPS = {
+  mouth_hollow: "The oral cavity (al-jawf)",
+  throat: "The throat (al-ḥalq)",
+  tongue: "The tongue (al-lisān)",
+  lips: "The lips (ash-shafatān)",
+  nose: "The nasal cavity (al-khayshūm)",
+} as const;
+
+export type Group = keyof typeof GROUPS;
+
 const LABEL = /^diagram:([a-z_]+)$/;
+const GROUP_LABEL = /^diagram:group_([a-z_]+)$/;
+
+export function groupOf(label: string): Group | null {
+  const m = GROUP_LABEL.exec(label.trim());
+  return m && m[1] in GROUPS ? (m[1] as Group) : null;
+}
+
+/** True when these options are the five groups. */
+export function isGroupDiagram(options: { label: string }[] | null | undefined): boolean {
+  return !!options && options.length >= 2 && options.every((o) => groupOf(o.label) !== null);
+}
 
 export function regionOf(label: string): Region | null {
   const m = LABEL.exec(label.trim());
@@ -32,5 +59,6 @@ export function regionOf(label: string): Region | null {
 
 /** True when these options are places on the diagram rather than answers. */
 export function isDiagram(options: { label: string }[] | null | undefined): boolean {
-  return !!options && options.length >= 2 && options.every((o) => regionOf(o.label) !== null);
+  return isGroupDiagram(options)
+    || (!!options && options.length >= 2 && options.every((o) => regionOf(o.label) !== null));
 }

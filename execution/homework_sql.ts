@@ -37,7 +37,9 @@
  *                                            columns shuffled; marked a row at a
  *                                            time (web/src/lib/homework/choice-grid.ts)
  *   diagram (tap where the sound is made)  → mcq, one option per region of the
- *                                            mouth diagram (label diagram:<region>)
+ *                                            mouth diagram (label diagram:<region>),
+ *                                            or per main group with `groups: true`
+ *                                            (label diagram:group_<group>)
  *   tap_letters                            → checkbox, per_option, one option per
  *                                            LETTER (label L:surah:ayah:word:letter)
  *   rule_hunt (name the rule on each letter) → checkbox, one option per LETTER AND
@@ -60,7 +62,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
-import { REGIONS, type Region } from "../web/src/lib/homework/diagram";
+import { GROUPS, REGIONS, type Group, type Region } from "../web/src/lib/homework/diagram";
 import { ordinal } from "../web/src/lib/homework/choice-grid";
 import { HUNT_RULES } from "../web/src/lib/homework/rule-hunt";
 
@@ -84,7 +86,7 @@ type Q = {
   reference?: { surah: number; from: number; to: number } | null;
   pairs?: { left: string; right: string }[] | null;
   items?: string[] | null;
-  diagram?: { answer: string } | null;
+  diagram?: { answer: string; groups?: boolean } | null;
   /** Pictures under the prompt, served from web/public/images/homework (0081). */
   images?: { src: string; alt?: string; width?: number; height?: number }[] | null;
   /** A rule hunt. Letter ids are "ayahIndex-wordIndex-letterIndex", from 0. */
@@ -100,7 +102,7 @@ type Q = {
   marked?: boolean;
 };
 type Paper = {
-  number: number; series: string; course: string; ordinal: number; term1_week: number | null; title: string; questions: Q[];
+  number: number; series: string; course: string; ordinal: number; term1_week: number | null; /** The term `term1_week` is in; 1 unless said. */ term?: number; title: string; questions: Q[];
   /** False for a paper with nothing to mark (all tasks): kept out of the percentages, which divide by its total. */
   is_graded?: boolean;
 };
@@ -338,6 +340,12 @@ async function row(q: Q, position: number) {
         options: gridOptions("order", items.map((_, i) => ordinal(i + 1)), items, paperNumber * 100 + q.n) };
     }
     case "diagram": {
+      if (q.diagram?.groups) {
+        const group = q.diagram.answer as Group;
+        if (!(group in GROUPS)) throw new Error(`Q${q.n}: diagram answer "${group}" is not a group`);
+        return { ...base, qtype: "mcq", options: (Object.keys(GROUPS) as Group[]).map((g, i) => ({
+          position: i, label: `diagram:group_${g}`, value: GROUPS[g], correct: g === group })) };
+      }
       const answer = q.diagram?.answer as Region | undefined;
       if (!answer || !(answer in REGIONS)) throw new Error(`Q${q.n}: diagram answer "${answer}" is not a region`);
       return { ...base, qtype: "mcq", options: (Object.keys(REGIONS) as Region[]).map((r, i) => ({
@@ -391,7 +399,7 @@ async function main() {
     if (p.term1_week != null && p.number > 100) {
       out.push(`insert into homeworks (number, title, series, total_marks, is_graded, week_id, due_at, course_id, ordinal)`,
         `select ${p.number}, ${lit(p.title)}, '${p.series}', ${total}, ${p.is_graded === false ? "false" : "true"}, w.id, w.due_at, c.id, ${p.ordinal}`,
-        `  from weeks w, courses c where w.term_id = 1 and w.number = ${p.term1_week} and c.key = '${p.course}'`,
+        `  from weeks w, courses c where w.term_id = ${p.term ?? 1} and w.number = ${p.term1_week} and c.key = '${p.course}'`,
         `on conflict (number) do update set title = excluded.title, series = excluded.series, total_marks = excluded.total_marks,`,
         `  is_graded = ${p.is_graded === false ? "false" : "true"}, course_id = excluded.course_id, ordinal = excluded.ordinal;`);
     } else {

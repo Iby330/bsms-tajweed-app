@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isDiagram, regionOf, REGIONS } from "./diagram";
+import { GROUPS, groupOf, isDiagram, isGroupDiagram, regionOf, REGIONS } from "./diagram";
 import { isTapLetters, parseLetter, tapLetterWords } from "./tap-letters";
 import { isTapWords } from "./tap-words";
 import { isChoiceGrid } from "./choice-grid";
@@ -17,6 +17,17 @@ describe("diagram", () => {
     expect(isDiagram(places)).toBe(true);
     expect(isDiagram([...places, { position: 99, label: "Option A", value: "" }])).toBe(false);
     expect(isDiagram(null)).toBe(false);
+  });
+
+  it("tells the five groups from the single places, and never mixes them", () => {
+    const groups = Object.keys(GROUPS).map((g, i) => ({ position: i, label: `diagram:group_${g}`, value: "" }));
+    expect(groups).toHaveLength(5);
+    expect(groupOf("diagram:group_tongue")).toBe("tongue");
+    expect(groupOf("diagram:lips")).toBeNull();
+    expect(isDiagram(groups)).toBe(true);
+    expect(isGroupDiagram(groups)).toBe(true);
+    expect(isGroupDiagram(places)).toBe(false);
+    expect(isDiagram([...groups, places[0]])).toBe(false);
   });
 });
 
