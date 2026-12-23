@@ -54,12 +54,11 @@ export type Term = {
  *
  * Every term now opens on a Monday and closes on a Thursday, so each one
  * holds the same number of tajweed and hifdh sessions — 8 and 8 in Term 1,
- * 5 and 5 in Term 2, 10 and 10 in Term 3.
+ * 6 and 6 in Term 2, 10 and 10 in Term 3.
  *
- * That balance is recent and should not be relied on. Term 2 was given as
- * starting Tuesday 5 January and was corrected to Monday the 4th, which is
- * what squared it: before the correction it held 5 hifdh sessions against
- * only 4 tajweed ones. Anything that counts sessions must COUNT them and
+ * That balance should not be relied on. Term 2 was first given as starting
+ * Tuesday 5 January, which held 5 hifdh sessions against only 4 tajweed
+ * ones; it then moved to Monday the 4th, and to 28 December. Anything that counts sessions must COUNT them and
  * never divide the span by seven — the next set of faculty dates may well be
  * lopsided again.
  *
@@ -71,8 +70,9 @@ export type Term = {
  */
 export const TERMS: readonly Term[] = [
   { id: 1, startsOn: "2026-10-05", endsOn: "2026-11-26" },
-  // Monday 4 January, not the Tuesday the first set of dates gave.
-  { id: 2, startsOn: "2027-01-04", endsOn: "2027-02-04" },
+  // Brought forward a week from 4 January (owner, 2026-12-23; 0165). The end
+  // date is still the old one until the owner confirms the new one.
+  { id: 2, startsOn: "2026-12-28", endsOn: "2027-02-04" },
   { id: 3, startsOn: "2027-03-15", endsOn: "2027-05-20" },
 ];
 

@@ -36,7 +36,7 @@ describe("TERMS", () => {
   it("is the faculty calendar, verbatim", () => {
     expect(TERMS.map((t) => [t.startsOn, t.endsOn])).toEqual([
       ["2026-10-05", "2026-11-26"],
-      ["2027-01-04", "2027-02-04"],
+      ["2026-12-28", "2027-02-04"],
       ["2027-03-15", "2027-05-20"],
     ]);
   });
@@ -148,10 +148,10 @@ describe("session counts", () => {
     [1, "brothers", "hifdh", 8],
     [1, "sisters", "tajweed", 8],
     [1, "sisters", "hifdh", 8],
-    [2, "brothers", "tajweed", 5],
-    [2, "brothers", "hifdh", 5],
-    [2, "sisters", "tajweed", 5],
-    [2, "sisters", "hifdh", 5],
+    [2, "brothers", "tajweed", 6],
+    [2, "brothers", "hifdh", 6],
+    [2, "sisters", "tajweed", 6],
+    [2, "sisters", "hifdh", 6],
     [3, "brothers", "tajweed", 10],
     [3, "brothers", "hifdh", 10],
     [3, "sisters", "tajweed", 10],
@@ -161,10 +161,10 @@ describe("session counts", () => {
   });
 
   it("counts a term's sessions rather than dividing its span by seven", () => {
-    // 4 Jan → 4 Feb is 32 days, which is 4.6 weeks and not 5 of anything —
-    // yet it holds 10 sessions, because it opens on a Monday and closes on a
-    // Thursday. Dividing the span would say 4.
-    expect(termSessions(2, TT("brothers"))).toHaveLength(10);
+    // 28 Dec → 4 Feb is 39 days, which is 5.6 weeks and not 6 of anything —
+    // yet it holds 12 sessions, because it opens on a Monday and closes on a
+    // Thursday. Dividing the span would say 5.
+    expect(termSessions(2, TT("brothers"))).toHaveLength(12);
   });
 
   it("squares Term 1 at eight of each, for both sections", () => {
@@ -187,6 +187,7 @@ describe("isSessionDate", () => {
     ["a term-time Monday", "2026-10-05", "brothers"],
     ["a brothers' Thursday", "2026-10-08", "brothers"],
     ["a sisters' Wednesday", "2026-10-07", "sisters"],
+    ["the first Monday of Term 2", "2026-12-28", "brothers"],
     ["the last day of the year", "2027-05-20", "brothers"],
   ] as const)("accepts %s", (_what, iso, section) => {
     expect(isSessionDate(iso, TT(section))).toBe(true);
@@ -236,7 +237,7 @@ describe("sessionTypeFor", () => {
 describe("breaks", () => {
   it("fills the gaps between the terms exactly", () => {
     expect(breaks().map((b) => [b.startsOn, b.endsOn, b.label])).toEqual([
-      ["2026-11-27", "2027-01-03", "Winter break"],
+      ["2026-11-27", "2026-12-27", "Winter break"],
       ["2027-02-05", "2027-03-14", "Ramadan break"],
     ]);
   });
@@ -280,6 +281,7 @@ describe("termIdFor", () => {
     ["2026-10-05", 1],
     ["2026-11-26", 1],
     // The Monday the term opens on, since it was corrected from the Tuesday.
+    ["2026-12-28", 2],
     ["2027-01-04", 2],
     ["2027-01-05", 2],
     ["2027-03-15", 3],
@@ -324,9 +326,8 @@ describe("nextSessionDate", () => {
   });
 
   it("jumps a whole break rather than landing inside it", () => {
-    // Term 2 opens on Monday 4 January, so that is the first session back —
-            // not the Thursday, which was the answer while it opened on the 5th.
-    expect(nextSessionDate("2026-12-25", TT("brothers"))).toBe("2027-01-04");
+    // Term 2 opens on Monday 28 December, so that is the first session back.
+    expect(nextSessionDate("2026-12-25", TT("brothers"))).toBe("2026-12-28");
     expect(nextSessionDate("2027-02-20", TT("brothers"))).toBe("2027-03-15");
   });
 
@@ -342,9 +343,9 @@ describe("previousSessionDate", () => {
   });
 
   it("steps back over a break into the previous term", () => {
-    // From Term 2's opening Monday, since the 7th now has the 4th in front of
+    // From Term 2's opening Monday: any later session has that one in front of
     // it and would not cross the break at all.
-    expect(previousSessionDate("2027-01-04", TT("brothers"))).toBe("2026-11-26");
+    expect(previousSessionDate("2026-12-28", TT("brothers"))).toBe("2026-11-26");
   });
 
   it("is null before the year's first session", () => {

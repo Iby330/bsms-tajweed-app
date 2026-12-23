@@ -71,16 +71,17 @@ describe("SessionCalendar", () => {
     expect(selectable).toEqual([5, 7, 12, 14, 19, 21, 26, 28]);
   });
 
-  it("closes the winter break to both sections", () => {
-    // December is inside the Term 1 -> Term 2 gap, so no day in it is a
-    // lesson day even though four Mondays fall there.
+  it("closes the winter break, and opens on Term 2's first days", () => {
+    // December is the Term 1 -> Term 2 gap until Term 2 opens on Monday the
+    // 28th, so of its four Mondays and five Thursdays only the last of each
+    // is a lesson day.
     setup("2026-11-23");
     fireEvent.click(screen.getByRole("button", { name: /Mon, 23 Nov 2026/ }));
     fireEvent.click(screen.getByLabelText("Next month"));
     const selectable = Array.from(document.querySelectorAll("button")).filter((el) =>
       /^\d{1,2}$/.test(el.textContent ?? ""),
     );
-    expect(selectable).toEqual([]);
+    expect(selectable.map((el) => Number(el.textContent))).toEqual([28, 31]);
   });
 
   it("navigates to the date that was picked", () => {
