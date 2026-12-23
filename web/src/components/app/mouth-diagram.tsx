@@ -45,19 +45,27 @@ export function MouthDiagram(props: DiagramProps) {
   return isGroupDiagram(props.options) ? <GroupDiagram {...props} /> : <PlaceDiagram {...props} />;
 }
 
-/** The five groups, in paint order: the tongue's edge lies over the hollow's. */
+/**
+ * The five groups have a head of their own, closer in than the one above.
+ * Head shows between every two areas, and the roof of the mouth and the teeth
+ * are drawn (but not tappable) because they are what make the hollow read as
+ * the space over the tongue, and the throat as a passage behind it.
+ */
+const GROUP_HEAD = "M84 0 C72 14 68 30 62 46 C54 62 36 78 24 92 C19 99 24 106 34 106 L50 108 C50 114 48 118 46 122 L46 176 C42 182 46 188 45 196 C40 210 46 228 64 236 C88 246 118 240 138 246 C152 252 156 262 157 280 L158 340 L286 340 C286 280 292 240 312 200 L340 0 Z";
+const GROUP_PALATE = "M60 112 C90 105 160 104 194 110 C214 114 222 128 223 148 C223 154 217 155 215 149 C211 130 200 119 178 117 C146 113 104 114 82 122 C76 125 72 130 66 130 C61 128 59 118 60 112 Z";
+const GROUP_TEETH = "M58 130 L68 130 L65 146 L60 146 Z M60 154 L65 154 L68 171 L58 171 Z";
 const GROUP_SHAPES: Record<Group, string> = {
-  nose: SHAPES.nose,
-  mouth_hollow: SHAPES.mouth_hollow,
-  tongue: "M66 172 C78 168 88 165 96 163 C110 159 124 156 138 155 C158 153 176 156 190 160 C194 172 194 186 188 196 C172 196 156 194 142 192 C128 193 114 192 100 190 C88 192 76 190 68 184 Z",
-  throat: "M192 146 L212 146 L218 296 L198 296 L194 198 C196 182 196 168 192 158 Z",
-  lips: SHAPES.lips,
+  nose: "M46 98 C50 88 66 76 74 60 C80 46 96 40 120 39 C156 37 194 44 212 62 C224 76 230 96 229 114 C222 104 206 100 188 99 C150 95 96 96 60 103 C54 104 46 104 46 98 Z",
+  mouth_hollow: "M73 142 C76 132 92 126 112 124 C142 121 176 122 194 131 C208 138 213 154 213 172 C213 182 210 190 206 194 C204 176 198 158 184 149 C164 139 118 140 96 148 C88 151 82 156 77 163 C73 158 72 149 73 142 Z",
+  tongue: "M80 172 C84 160 98 154 116 151 C146 147 174 150 186 162 C198 176 202 202 194 224 C188 234 172 232 158 226 C142 218 118 216 100 208 C84 200 76 186 80 172 Z",
+  throat: "M229 136 C233 127 247 128 251 138 C257 176 256 240 254 340 L222 340 C223 296 219 262 210 240 C218 222 226 202 228 182 C229 164 227 148 229 136 Z",
+  lips: "M47 118 C38 122 28 130 28 139 C28 146 38 148 54 147 L54 122 Z M54 153 C38 152 29 156 29 163 C29 172 38 178 47 181 L54 178 Z",
 };
 
 /**
  * The five main groups. Cropped to the face and neck, because the whole head
- * leaves the lips too small to hit with a thumb, and each area takes a tap a
- * little outside its line.
+ * leaves the lips too small to hit with a thumb; the lips also take a tap a
+ * little outside their line.
  *
  * What was picked is lit up but not named until the paper is marked: the same
  * homework asks the student to list the groups. A screen reader is told the
@@ -78,12 +86,14 @@ function GroupDiagram({ options, selected, onChange, readOnly = false, reveal = 
   return (
     <div className="space-y-2">
       <svg
-        viewBox="18 86 232 212"
+        viewBox="14 24 280 276"
         role="radiogroup"
         aria-label="Diagram of the mouth and throat"
         className="mx-auto block w-full max-w-md rounded-lg border border-line bg-page"
       >
-        <path d={HEAD} className="fill-muted/40 stroke-ink" strokeWidth={2} strokeLinejoin="round" />
+        <path d={GROUP_HEAD} className="fill-muted stroke-ink" strokeWidth={2} strokeLinejoin="round" />
+        <path d={GROUP_PALATE} className="fill-ink/30" />
+        <path d={GROUP_TEETH} className="fill-card stroke-ink/70 dark:fill-background" strokeWidth={1} />
         {(Object.keys(GROUP_SHAPES) as Group[]).filter((g) => byGroup.has(g)).map((g) => (
           <g
             key={g}
@@ -102,7 +112,7 @@ function GroupDiagram({ options, selected, onChange, readOnly = false, reveal = 
           >
             {/* only the lips are small and clear of the rest: a wider band
                 round the others would take their neighbours' taps */}
-            {g === "lips" && <rect x={22} y={143} width={41} height={46} fill="transparent" />}
+            {g === "lips" && <rect x={14} y={112} width={43} height={74} fill="transparent" />}
             <path
               d={GROUP_SHAPES[g]}
               strokeWidth={1.4}
@@ -110,9 +120,9 @@ function GroupDiagram({ options, selected, onChange, readOnly = false, reveal = 
               className={cn(
                 "stroke-ink/70 transition-colors",
                 live && "group-focus-visible:stroke-ink group-focus-visible:[stroke-width:2.8]",
-                !reveal && (picked === g ? "fill-ink/45" : cn("fill-background", live && "group-hover:fill-ink/20")),
+                !reveal && (picked === g ? "fill-ink/45" : cn("fill-card dark:fill-background", live && "group-hover:fill-ink/20")),
                 reveal && picked === g && (key === g ? "fill-ok/55" : "fill-danger/50"),
-                reveal && picked !== g && (key === g ? "fill-miss" : "fill-background"),
+                reveal && picked !== g && (key === g ? "fill-miss" : "fill-card dark:fill-background"),
               )}
             />
           </g>
