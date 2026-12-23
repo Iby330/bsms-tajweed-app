@@ -59,13 +59,45 @@ const GROUP_SHAPES: Record<Group, string> = {
   lips: "M48 117 C38 121 27 130 27 139 C27 147 39 149 50 148 C57 147 59 142 58 134 C57 126 54 119 48 117 Z M50 153 C38 152 28 156 28 164 C28 173 38 180 48 182 C54 181 57 175 58 167 C59 159 57 154 50 153 Z",
 };
 
+/** Where each group's name sits on the drawing: the middle of its label. */
+const GROUP_LABEL_AT: Record<Group, [number, number]> = {
+  nose: [146, 72],
+  mouth_hollow: [142, 130],
+  tongue: [138, 187],
+  throat: [240, 262],
+  lips: [66, 199],
+};
+
+/** "The tongue (al-lisān)" is labelled "al-lisān" (owner, 2026-12-23). */
+const shortName = (g: Group) => /\((.+)\)/.exec(GROUPS[g])![1];
+
+function GroupLabel({ group, mark }: { group: Group; mark?: "right" | "wrong" }) {
+  const [x, y] = GROUP_LABEL_AT[group];
+  const text = `${mark === "right" ? "✓ " : mark === "wrong" ? "✗ " : ""}${shortName(group)}`;
+  const w = text.length * 6 + 12;
+  return (
+    <g aria-hidden pointerEvents="none">
+      <rect
+        x={x - w / 2} y={y - 10} width={w} height={20} rx={2} strokeWidth={1.2}
+        className={cn("fill-card", mark === "right" ? "stroke-ok" : mark === "wrong" ? "stroke-danger" : "stroke-ink")}
+      />
+      <text
+        x={x} y={y + 4} textAnchor="middle" fontSize={12} fontWeight={600}
+        className={mark === "right" ? "fill-ok" : mark === "wrong" ? "fill-danger" : "fill-ink"}
+      >
+        {text}
+      </text>
+    </g>
+  );
+}
+
 /**
  * The five main groups. Cropped to the face and neck, because the whole head
  * leaves the lips too small to hit with a thumb; the lips also take a tap a
  * little outside their line.
  *
- * What was picked is named underneath as soon as it is tapped (owner,
- * 2026-12-23), so a student knows which area they have chosen.
+ * What was picked is named on the drawing as soon as it is tapped (owner,
+ * 2026-12-23); once marked, the answer is named there too.
  */
 function GroupDiagram({ options, selected, onChange, readOnly = false, reveal = false }: DiagramProps) {
   const byGroup = new Map(options.map((o) => [groupOf(o.label)!, o] as const));
@@ -121,28 +153,24 @@ function GroupDiagram({ options, selected, onChange, readOnly = false, reveal = 
             />
           </g>
         ))}
+        {picked && <GroupLabel group={picked} mark={reveal ? (picked === key ? "right" : "wrong") : undefined} />}
+        {reveal && key && picked !== key && <GroupLabel group={key} mark="right" />}
       </svg>
-      <p className="text-xs text-muted-foreground" aria-live="polite">
-        {reveal ? (
-          <>
-            {picked ? (
-              <span className={picked === key ? "text-ok" : "text-danger"}>Picked: {GROUPS[picked]}.</span>
-            ) : (
-              <span className="text-warn">Nothing picked.</span>
-            )}{" "}
-            {picked !== key && key && <>Answer: {GROUPS[key]}.</>}
-          </>
-        ) : picked ? (
-          <>
-            <span className="font-medium text-foreground">You picked: {GROUPS[picked]}.</span>
-            {!readOnly && " Tap it again to undo, or tap another area."}
-          </>
-        ) : readOnly ? (
-          "Nothing picked."
-        ) : (
-          "Tap an area on the drawing."
-        )}
-      </p>
+      {reveal && picked ? (
+        <p className="sr-only">
+          Picked: {GROUPS[picked]}. {picked !== key && key && <>Answer: {GROUPS[key]}.</>}
+        </p>
+      ) : (
+        <p className="text-xs text-muted-foreground">
+          {reveal || (readOnly && !picked) ? (
+            <span className={cn(reveal && "text-warn")}>Nothing picked.</span>
+          ) : readOnly ? null : picked ? (
+            "Tap it again to undo, or tap another area."
+          ) : (
+            "Tap an area on the drawing."
+          )}
+        </p>
+      )}
     </div>
   );
 }

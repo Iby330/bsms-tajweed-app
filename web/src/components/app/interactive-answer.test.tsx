@@ -107,14 +107,14 @@ describe("diagram of the five groups", () => {
     position: i, label: `diagram:group_${g}`, value, correct: g === "tongue",
   }));
 
-  it("offers five areas, and names the one picked", () => {
+  it("offers five areas, and names the one picked on the drawing", () => {
     const onChange = vi.fn();
     const { container, rerender } = render(<InteractiveAnswer options={groups} selected={[]} onChange={onChange} />);
     expect(screen.getAllByRole("radio")).toHaveLength(5);
     fireEvent.click(screen.getByRole("radio", { name: GROUPS.tongue }));
     expect(onChange).toHaveBeenLastCalledWith([2]);
     rerender(<InteractiveAnswer options={groups} selected={[2]} onChange={onChange} />);
-    expect(container.textContent).toContain(`You picked: ${GROUPS.tongue}`);
+    expect(container.querySelector("svg")!.textContent).toBe("al-lisān");
     expect(container.textContent).not.toContain("Answer:");
     fireEvent.click(screen.getByRole("radio", { name: GROUPS.tongue }));
     expect(onChange).toHaveBeenLastCalledWith([]);
@@ -124,6 +124,8 @@ describe("diagram of the five groups", () => {
     render(<InteractiveAnswer options={groups} selected={[1]} readOnly reveal />);
     expect(screen.getByText(/Picked: The throat/)).toBeTruthy();
     expect(screen.getByText(/Answer: The tongue/)).toBeTruthy();
+    expect(screen.getByText("✗ al-ḥalq")).toBeTruthy();
+    expect(screen.getByText("✓ al-lisān")).toBeTruthy();
   });
 });
 
