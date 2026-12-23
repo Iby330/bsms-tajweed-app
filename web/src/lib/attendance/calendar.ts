@@ -52,15 +52,11 @@ export type Term = {
 /**
  * Faculty dates, exactly as given.
  *
- * Every term now opens on a Monday and closes on a Thursday, so each one
- * holds the same number of tajweed and hifdh sessions — 8 and 8 in Term 1,
- * 6 and 6 in Term 2, 10 and 10 in Term 3.
- *
- * That balance should not be relied on. Term 2 was first given as starting
- * Tuesday 5 January, which held 5 hifdh sessions against only 4 tajweed
- * ones; it then moved to Monday the 4th, and to 28 December. Anything that counts sessions must COUNT them and
- * never divide the span by seven — the next set of faculty dates may well be
- * lopsided again.
+ * Every term opens on a Monday and closes on a Thursday, but they do not all
+ * hold as many tajweed sessions as hifdh: 8 and 8 in Term 1, 10 and 10 in
+ * Term 3, and 11 in Term 2, whose last lesson is a Monday (the brothers get 6
+ * tajweed and 5 hifdh, the sisters 5 and 6). Anything that counts sessions must COUNT them and
+ * never divide the span by seven.
  *
  * Term 1 ends on the Thursday rather than the Wednesday the faculty dates
  * first gave, which is a deliberate correction: 26 November is a lesson. It
@@ -70,8 +66,9 @@ export type Term = {
  */
 export const TERMS: readonly Term[] = [
   { id: 1, startsOn: "2026-10-05", endsOn: "2026-11-26" },
-  // Brought forward a week from 4 January (owner, 2026-12-23; 0165). The end
-  // date is still the old one until the owner confirms the new one.
+  // Brought forward a week from 4 January (owner, 2026-12-23; 0165). It closes
+  // on the end of term event; the last lesson is Monday 1 February, so the
+  // days after it are in HOLIDAYS.
   { id: 2, startsOn: "2026-12-28", endsOn: "2027-02-04" },
   { id: 3, startsOn: "2027-03-15", endsOn: "2027-05-20" },
 ];
@@ -164,7 +161,9 @@ export function timetableFor(section: Section, className?: string | null): Timet
  * a normal lesson day is greyed out instead of just swallowing it.
  */
 export const HOLIDAYS: Readonly<Record<string, string>> = {
-  // "2026-11-02": "Bank holiday",
+  // Term 2's last lesson is Monday 1 February (owner, 2026-12-23).
+  "2027-02-03": "No lesson: the last one was Monday 1 February",
+  "2027-02-04": "End of term event",
 };
 
 /** Ramadan 1448. It sits wholly inside the Term 2 → Term 3 gap, which is why
@@ -173,7 +172,7 @@ export const RAMADAN = { startsOn: "2027-02-08", endsOn: "2027-03-08" } as const
 
 /* ── Events ───────────────────────────────────────────────────────────── */
 
-export type EventKind = "exam" | "ceremony" | "speaker";
+export type EventKind = "exam" | "ceremony" | "speaker" | "event";
 
 export type CalendarEvent = {
   date: string;
@@ -191,12 +190,18 @@ export type CalendarEvent = {
  * knowing before reading a date here: the Term 2 exam is in Term 3. An event
  * need not fall on a teaching day, and several deliberately do not.
  *
- * ONLY CONFIRMED DATES BELONG HERE. Five more fixtures are known to exist —
- * the Term 1 exam, the end-of-Term-1 and end-of-Term-2 speaker events, the
- * end-of-year exam and the closing ceremony — but no date has been given for
+ * ONLY CONFIRMED DATES BELONG HERE. More fixtures are known to exist — the
+ * Term 1 exam, the end-of-Term-1 speaker event, the end-of-year exam and the
+ * closing ceremony — but no date has been given for
  * any of them, and a guessed date shown to a student is worse than a gap.
  */
 export const EVENTS: readonly CalendarEvent[] = [
+  {
+    date: "2027-02-04",
+    kind: "event",
+    title: "End of term event",
+    detail: "The last lesson of Term 2 is on Monday 1 February.",
+  },
   {
     date: "2027-03-15",
     kind: "exam",

@@ -149,8 +149,8 @@ describe("session counts", () => {
     [1, "sisters", "tajweed", 8],
     [1, "sisters", "hifdh", 8],
     [2, "brothers", "tajweed", 6],
-    [2, "brothers", "hifdh", 6],
-    [2, "sisters", "tajweed", 6],
+    [2, "brothers", "hifdh", 5],
+    [2, "sisters", "tajweed", 5],
     [2, "sisters", "hifdh", 6],
     [3, "brothers", "tajweed", 10],
     [3, "brothers", "hifdh", 10],
@@ -161,10 +161,11 @@ describe("session counts", () => {
   });
 
   it("counts a term's sessions rather than dividing its span by seven", () => {
-    // 28 Dec → 4 Feb is 39 days, which is 5.6 weeks and not 6 of anything —
-    // yet it holds 12 sessions, because it opens on a Monday and closes on a
-    // Thursday. Dividing the span would say 5.
-    expect(termSessions(2, TT("brothers"))).toHaveLength(12);
+    // 28 Dec → 4 Feb is 39 days, but the last lesson is Monday 1 February and
+    // the 4th is the end of term event.
+    expect(termSessions(2, TT("brothers"))).toHaveLength(11);
+    for (const section of ["brothers", "sisters"] as const)
+      expect(termSessions(2, TT(section)).at(-1)).toBe("2027-02-01");
   });
 
   it("squares Term 1 at eight of each, for both sections", () => {
@@ -355,12 +356,11 @@ describe("previousSessionDate", () => {
 
 describe("events", () => {
   it("carries only dates that were actually given", () => {
-    expect(EVENTS).toHaveLength(1);
-    expect(EVENTS[0]).toMatchObject({ date: "2027-03-15", kind: "exam" });
+    expect(EVENTS.map((e) => [e.date, e.kind])).toEqual([["2027-02-04", "event"], ["2027-03-15", "exam"]]);
   });
 
   it("sits the term 2 exam inside term 3", () => {
-    expect(termIdFor(EVENTS[0].date)).toBe(3);
+    expect(termIdFor(EVENTS.find((e) => e.kind === "exam")!.date)).toBe(3);
   });
 
   it("gives a section-less event to both sections", () => {
