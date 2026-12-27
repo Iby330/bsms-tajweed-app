@@ -32,6 +32,16 @@ export type WeekRow = {
   due_at: string | null;
 };
 
+/**
+ * Whether a week is one of its term's own: it opens before the term's last
+ * day. The calendar holds spare week rows past the end of a term (content is
+ * filed under them, and Term 2 has eight rows for its six weeks), and those
+ * are not weeks anyone is taught in.
+ */
+export function weekInTerm(unlockAt: string, endsOn: string): boolean {
+  return Date.parse(unlockAt) < Date.parse(endsOn);
+}
+
 export type LessonRow = {
   id: string;
   week_id: string;
@@ -635,7 +645,9 @@ export function buildTree(
 
   return terms.map((t) => {
     const courses: Course[] = [];
-    const termWeeks = (weeksByTerm.get(t.id) ?? []).sort((a, b) => a.number - b.number);
+    const termWeeks = (weeksByTerm.get(t.id) ?? [])
+      .filter((w) => weekInTerm(w.unlock_at, t.ends_on))
+      .sort((a, b) => a.number - b.number);
 
     for (const [k, weeks] of byCourse) {
       // Which term this course sits in for this reader: the syllabus decides

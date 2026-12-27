@@ -6,7 +6,7 @@ import {
   getStudentProgress, getHomeLeaderboards,
 } from "@/lib/dashboard/queries";
 import { getStudentCurriculum } from "@/lib/curriculum/queries";
-import { listHomework, bucketHomework, moduleTitle, currentModules, homeHomework } from "@/lib/curriculum/tree";
+import { listHomework, bucketHomework, moduleTitle, currentModules, homeHomework, weekInTerm } from "@/lib/curriculum/tree";
 import { expectedPassed } from "@/lib/hifz/pace";
 import { StrikeDots } from "@/components/app/strike-dots";
 import { LeaderboardPanel } from "@/components/app/leaderboard-panel";
@@ -55,7 +55,10 @@ export default async function StudentHome() {
    * one thing it cannot demonstrate. Nobody else is affected: for every real
    * student this is exactly `currentWeek` as it was.
    */
-  const week = currentWeek(weeks, now) ?? (curriculum.unlockAll ? weeks[0] ?? null : null);
+  // A term's spare weeks past its last day are not weeks the student is in.
+  const endsOn = new Map(terms.map((t) => [t.id, t.ends_on]));
+  const inTerm = weeks.filter((w) => weekInTerm(w.unlock_at, endsOn.get(w.term_id) ?? w.unlock_at));
+  const week = currentWeek(inTerm, now) ?? (curriculum.unlockAll ? weeks[0] ?? null : null);
 
   // The cohort scope is the student's own section and only ever that — the
   // views filter on it in SQL, so this label describes what is shown rather

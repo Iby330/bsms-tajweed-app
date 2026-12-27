@@ -4,7 +4,7 @@ import { readAll } from "@/lib/supabase/read-all";
 import { TERMS, sessionDates, termIdFor, termSessions, timetableFor, type Section } from "@/lib/attendance/calendar";
 import { londonDate } from "@/lib/attendance/session";
 import { getClassSchedule } from "./queries";
-import { classItemTerm, classItemWeek, itemDates, moduleTitle, type ClassSchedule } from "./tree";
+import { classItemTerm, classItemWeek, itemDates, moduleTitle, weekInTerm, type ClassSchedule } from "./tree";
 
 /** One item of a class's schedule, as the teacher's schedule lists it. */
 export type EditorItem = {
@@ -185,7 +185,9 @@ export async function getScheduleEditorData(classId: string): Promise<EditorData
   const today = londonDate(new Date());
   const terms = TERMS.map((t) => {
     const days = termSessions(t.id, timetable, "tajweed");
-    const listed = schedule.weeksByTerm?.[t.id]?.map((w) => w.number) ?? [];
+    // not the spare rows after the term: an item already in one still shows
+    const listed = (schedule.weeksByTerm?.[t.id] ?? [])
+      .filter((w) => weekInTerm(w.unlock_at, t.endsOn)).map((w) => w.number);
     const n = Math.max(days.length, ...listed, 0);
     return { id: t.id, weeks: Array.from({ length: n }, (_, i) => ({ number: i + 1, classDate: days[i] ?? null })) };
   });

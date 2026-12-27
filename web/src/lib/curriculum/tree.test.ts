@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import {
   buildTree, overlayProgress, findCourse, findCurrentModule, moduleTitle, scheduledUnlockAt, currentModules,
   scheduledDueAt, classItemWeek, classItemTerm, defaultUnlockAt, withClassDeadlines,
-  listHomework, bucketHomework, weekContent, homeHomework,
+  listHomework, bucketHomework, weekContent, homeHomework, weekInTerm,
   type TermRow, type WeekRow, type LessonRow, type HomeworkRow,
   type ClassSchedule, type Module, type Term,
 } from "./tree";
@@ -213,6 +213,25 @@ describe("buildTree — locking", () => {
 
   it("counts every week in the term, released or not", () => {
     expect(tree().map((t) => t.weekCount)).toEqual([3, 2, 2]);
+  });
+
+  it("leaves out a week row that opens once its term is over", () => {
+    const term = terms.find((t) => t.id === 2)!;
+    const spare: WeekRow = {
+      id: "spare", term_id: 2, number: 9, unlock_at: `${term.ends_on}T13:00:00Z`, due_at: null,
+    };
+    const t2 = buildTree({ terms, weeks: [...weeks, spare], lessons: [], homeworks: [] }, NOW)[1];
+    expect(t2.weekCount).toBe(2);
+    expect(t2.lockedWeeks.map((w) => w.number)).toEqual([1, 2]);
+  });
+
+  it("gives Term 2 of 2026/27 six weeks in both sections' calendars", () => {
+    const opens = (first: string, n: number) =>
+      new Date(Date.parse(first) + (n - 1) * 7 * 86_400_000).toISOString();
+    const count = (first: string) => [1, 2, 3, 4, 5, 6, 7, 8]
+      .filter((n) => weekInTerm(opens(first, n), "2027-02-04")).length;
+    expect(count("2026-12-24T13:00:00Z")).toBe(6);
+    expect(count("2026-12-30T18:00:00Z")).toBe(6);
   });
 
   it("knows a term's locked weeks even with no visible content at all", () => {
