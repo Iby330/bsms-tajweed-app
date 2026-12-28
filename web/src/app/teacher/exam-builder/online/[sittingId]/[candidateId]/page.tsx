@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { Crumbs } from "@/components/app/crumbs";
 import type { RenderQuran } from "@/components/exam-builder/question-prompt";
 import { QuranSnippet } from "@/components/exam-builder/quran-snippet";
+import { OnlineOrder, screensLine, windowLine } from "@/components/exam-sitting/online-order";
 import { OnlinePrintButton } from "@/components/exam-sitting/online-print-button";
 import { OnlineReviewQuestion, questionAnchor } from "@/components/exam-sitting/online-review-question";
 import "@/components/exam-sitting/online-review.css";
@@ -18,6 +19,7 @@ import { loadCandidateReview } from "@/lib/exam-sitting/queries";
 import { replaySteps } from "@/lib/exam-sitting/replay";
 import { candidateState, sittingState } from "@/lib/exam-sitting/state";
 import { pageTimeline } from "@/lib/exam-sitting/timeline";
+import { trapWord } from "@/lib/exam-sitting/trap";
 
 export const metadata: Metadata = { title: "Online exam answers" };
 export const dynamic = "force-dynamic";
@@ -38,7 +40,7 @@ export default async function OnlineReview({ params }: { params: Promise<{ sitti
   ]);
   const renderQuran = screenQuranFrom(words);
 
-  const summary = summariseCandidate(events, candidate.answers, items.map((i) => i.id));
+  const summary = summariseCandidate(events, candidate.answers, items.map((i) => i.id), { candidateId: candidate.id });
   const mcq = mcqTotal(sections, candidate.answers);
   const timeline = pageTimeline(events);
   const writing = isWriting(sittingState(sitting, new Date()), candidateState(candidate));
@@ -72,6 +74,8 @@ export default async function OnlineReview({ params }: { params: Promise<{ sitti
               {submitted && <Fact label="Time taken">{duration(Date.parse(submitted) - Date.parse(started))}</Fact>}
               <Fact label="Device">{device(candidate.user_agent)}</Fact>
               <Fact label="Away from the page">{awayLine(summary)}</Fact>
+              <Fact label="Exam window">{windowLine(summary.window)}</Fact>
+              <Fact label="Second screen">{screensLine(summary.window)}</Fact>
               {(mcq.total > 0 || mcq.notMarked > 0) && (
                 <Fact label="Multiple choice">
                   {mcq.total > 0 && `MCQs: ${mcq.right} of ${mcq.total} correct. `}
@@ -105,13 +109,16 @@ export default async function OnlineReview({ params }: { params: Promise<{ sitti
             )}
           </section>
 
+          <OnlineOrder items={summary.items} labels={labels} />
+
           {sections.map((s) => (
             <section key={s.id} aria-label={s.title} className="grid gap-3">
               <h2 className="text-lg font-semibold">{s.title}</h2>
               {s.offline && <p className="text-sm text-muted-foreground">Done with you in person, so there is nothing to show here.</p>}
               {s.questions.map((q) => (
                 <OnlineReviewQuestion key={q.item.id} q={q} label={labels.get(q.item.id)!}
-                  answer={candidate.answers[q.item.id]} summary={summary.items[q.item.id]}
+                  answer={candidate.answers[q.item.id]}
+                  hiddenWord={q.item.kind === "short" ? trapWord(candidate.id, q.item.id) : null} summary={summary.items[q.item.id]}
                   steps={q.item.kind === "short" ? replaySteps(q.item.id, events) : []}
                   imageUrls={imageUrls} renderQuran={renderQuran} />
               ))}

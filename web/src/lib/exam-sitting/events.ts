@@ -95,6 +95,10 @@ const MAX_SEQ = 2 ** 31 - 1;
 const MAX_TIME = 253_402_300_799_999;
 /** The longest real inputType is under 30 characters. */
 const INPUT_TYPE_CHARS = 40;
+/** The longest `how` the page writes is under 30 characters. */
+const HOW_CHARS = 40;
+/** Wider than any screen, in CSS pixels. */
+const MAX_PIXELS = 20_000;
 /** More options than any question has; an event does not know its question's count. */
 const MAX_OPTIONS = 50;
 
@@ -137,10 +141,23 @@ function cleanData(type: SitEventType, raw: unknown): Record<string, unknown> | 
     case "copy":
     case "cut":
     case "drop":
+    case "qcopy":
       return typeof d.text === "string" ? { text: cleanText(d.text, LIMITS.copyChars) } : null;
     case "choice":
       return Array.isArray(d.choices) ? { choices: cleanChoices(d.choices, MAX_OPTIONS) } : null;
+    case "view": {
+      const [w, h, sw, sh] = [d.w, d.h, d.sw, d.sh].map(cleanPixels);
+      if (w === null || h === null || sw === null || sh === null) return null;
+      return { w, h, sw, sh, ext: d.ext === true };
+    }
+    case "shot":
+      return typeof d.how === "string" ? { how: cleanText(d.how, HOW_CHARS) } : null;
     default:
       return {};
   }
+}
+
+function cleanPixels(v: unknown): number | null {
+  if (typeof v !== "number" || !Number.isFinite(v)) return null;
+  return Math.min(MAX_PIXELS, Math.max(0, Math.round(v)));
 }

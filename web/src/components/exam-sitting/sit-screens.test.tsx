@@ -74,6 +74,8 @@ describe("SitStart", () => {
   it("starts only when the button is pressed", async () => {
     const page = start();
     expect(page.textContent).toContain("everything you type, paste, delete and change");
+    for (const t of ["anything you copy", "size of the window", "second screen", "screenshot", "print"]) expect(page.textContent).toContain(t);
+    expect(page.textContent).not.toMatch(/hidden/i);
     expect(fetchMock).not.toHaveBeenCalled();
     reply = { ...still, state: "open", candidate: "sitting" };
     fireEvent.click(screen.getByRole("button", { name: "Start the exam" }));

@@ -24,6 +24,7 @@ export type Answers = Record<string, Answer>;
 export const SIT_EVENT_TYPES = [
   "edit", "paste", "copy", "cut", "drop", "choice", "focus", "blur",
   "hidden", "visible", "winblur", "winfocus", "start", "handin", "resume",
+  "qcopy", "view", "shot", "print",
 ] as const;
 export type SitEventType = (typeof SIT_EVENT_TYPES)[number];
 
@@ -40,10 +41,14 @@ export type SitEvent = {
 export type EditData = { pos: number; del: string; ins: string; inputType: string };
 /** `paste`: `text` may be cut short; `len` is the length of the whole paste. */
 export type PasteData = { text: string; len: number };
-/** `copy`, `cut` and `drop`. */
+/** `copy`, `cut` and `drop`, and `qcopy`: text copied from the exam itself, not from an answer box. */
 export type TextData = { text: string };
 /** `choice`: every option picked after the change. */
 export type ChoiceData = { choices: number[] };
+/** `view`: the window, the screen it is on, and whether the browser says there is another screen. */
+export type ViewData = { w: number; h: number; sw: number; sh: number; ext: boolean };
+/** `shot`: which screenshot keys, in a few words. */
+export type ShotData = { how: string };
 
 // ── the paper ──────────────────────────────────────────────────────────────
 

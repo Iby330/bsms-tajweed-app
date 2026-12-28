@@ -37,20 +37,24 @@ export function isWriting(sitting: SittingState, candidate: CandidateState): boo
   return sitting === "open" && candidate === "sitting";
 }
 
-/** An answer and its record are saved one after the other, so mid-exam these can be true for a moment of anyone. */
-const NEEDS_BOTH: ReadonlySet<Flag["kind"]> = new Set<Flag["kind"]>(["mismatch", "no_record"]);
+/**
+ * Only for a finished answer. An answer and its record are saved one after the
+ * other, so mid-exam the first two can be true for a moment of anyone, and how
+ * an answer was typed means little until all of it is there.
+ */
+const WHEN_FINISHED: ReadonlySet<Flag["kind"]> = new Set<Flag["kind"]>(["mismatch", "no_record", "steady", "burst", "fast"]);
 
 /**
- * The number of flags the review shows, less those that compare an answer
- * with its record while the student is still writing. It has no paper to
+ * The number of flags the review shows, less those that need a finished
+ * answer while the student is still writing. It has no paper to
  * hand, so it looks at every question with an answer or an event; the rest
  * cannot have a flag.
  */
-export function flagCount(events: SitEvent[], answers: Answers, writing: boolean): number {
+export function flagCount(events: SitEvent[], answers: Answers, writing: boolean, who: { candidateId: string }): number {
   const ids = new Set(Object.keys(answers));
   for (const e of events) if (e.item) ids.add(e.item);
-  const { flags } = summariseCandidate(events, answers, [...ids]);
-  return flags.filter((f) => !writing || !NEEDS_BOTH.has(f.kind)).length;
+  const { flags } = summariseCandidate(events, answers, [...ids], who);
+  return flags.filter((f) => !writing || !WHEN_FINISHED.has(f.kind)).length;
 }
 
 /** The last seq before the first gap: everything up to it is held, so only later events need fetching. */

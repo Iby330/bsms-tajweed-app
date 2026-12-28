@@ -10,10 +10,12 @@ import { QuranSnippet } from "@/components/exam-builder/quran-snippet";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { snippetKey, type SnippetWord } from "@/lib/exam-builder/quran-lines";
+import { trapWord } from "@/lib/exam-sitting/trap";
 import type { Answers, StudentPaper } from "@/lib/exam-sitting/types";
 import { reloadPage, syncWith } from "./sit-api";
 import { SitQuestion } from "./sit-question";
 import { browserStore, createRecorder, type RecorderStatus } from "./sit-recorder";
+import { watchPage } from "./sit-signals";
 import { isAnswered, sectionHeading, unansweredWords } from "./sit-text";
 import "./sit.css";
 
@@ -100,9 +102,19 @@ function Exam({ live, token, candidateId, name, paper, answers, lastSeq, words, 
     };
   }, [recorder]);
 
+  const { left, superseded } = status;
+  const hiddenWords = useMemo(
+    () => new Map(paper.items.filter((i) => i.kind === "short").map((i) => [i.id, trapWord(candidateId, i.id)])),
+    [paper.items, candidateId],
+  );
+  // After the effect above, so the record opens with the reload it may be.
+  useEffect(() => {
+    if (!recorder || left || superseded) return;
+    return watchPage(recorder, hiddenWords);
+  }, [recorder, left, superseded, hiddenWords]);
+
   // Closed, handed in or gone: the server draws what comes next. Asked again
   // until it does, in case the connection has just dropped.
-  const { left } = status;
   useEffect(() => {
     if (!left) return;
     router.refresh();
@@ -110,7 +122,7 @@ function Exam({ live, token, candidateId, name, paper, answers, lastSeq, words, 
     return () => clearInterval(id);
   }, [left, router]);
 
-  if (status.superseded) return <OpenElsewhere />;
+  if (superseded) return <OpenElsewhere />;
 
   const total = paper.items.length;
   const notes = paper.notes.map((n) => n.trim()).filter(Boolean);
@@ -158,7 +170,7 @@ function Exam({ live, token, candidateId, name, paper, answers, lastSeq, words, 
             ) : (
               paper.items.filter((i) => i.sectionId === section.id).map((item) => (
                 <SitQuestion
-                  key={item.id} item={item} imageUrls={imageUrls} renderQuran={renderQuran} recorder={recorder}
+                  key={item.id} item={item} hiddenWord={hiddenWords.get(item.id)} imageUrls={imageUrls} renderQuran={renderQuran} recorder={recorder}
                   initial={initial[item.id]} locked={left} onAnswered={onAnswered}
                 />
               ))

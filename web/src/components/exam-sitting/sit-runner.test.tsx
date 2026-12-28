@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { trapSentence, trapWord } from "@/lib/exam-sitting/trap";
 import type { StudentItem, StudentPaper, SyncRequest } from "@/lib/exam-sitting/types";
 
 const refresh = vi.fn();
@@ -102,7 +103,7 @@ describe("SitRunner", () => {
     expect(container.textContent).toContain("3 of 3 answered");
 
     expect(await handIn()).toContain("Every question has an answer.");
-    const events = bodies.flatMap((x) => x.events ?? []).filter((e) => !["winblur", "winfocus"].includes(e.type));
+    const events = bodies.flatMap((x) => x.events ?? []).filter((e) => !["winblur", "winfocus", "view"].includes(e.type));
     expect(events.map((e) => e.type)).toEqual([
       "resume", "focus", "edit", "paste", "edit", "copy", "blur", "choice", "choice", "choice", "choice", "handin",
     ]);
@@ -135,6 +136,40 @@ describe("SitRunner", () => {
     expect(bodies[0]).toEqual({ claim: true, page: expect.stringMatching(/^[\w-]{8,64}$/) });
   });
 
+  it("records the window as it opens, and copying a question", async () => {
+    render(<SitRunner {...props} />);
+    const range = document.createRange();
+    range.selectNodeContents(screen.getByText("Prompt w"));
+    window.getSelection()!.removeAllRanges();
+    window.getSelection()!.addRange(range);
+    const setData = vi.fn();
+    fireEvent.copy(screen.getByText("Prompt w"), { clipboardData: { setData } });
+    expect(setData).toHaveBeenCalledWith("text/plain", `Prompt w ${trapSentence(trapWord("c", "w"))}`);
+    await handIn();
+    const events = bodies.flatMap((x) => x.events ?? []);
+    expect(events.slice(0, 3).map((e) => [e.type, e.item])).toEqual([["resume", null], ["view", null], ["qcopy", "w"]]);
+    expect(events[1].data).toMatchObject({ w: window.innerWidth, h: window.innerHeight, ext: false });
+    expect(events[2].data).toEqual({ text: "Prompt w" });
+  });
+
+  it("carries a hidden sentence in each written question, and in no other", () => {
+    const { container } = render(<SitRunner {...props} />);
+    const sentence = trapSentence(trapWord("c", "w"));
+    const hidden = [...container.querySelectorAll<HTMLElement>("[aria-hidden=true]")].filter((e) => e.textContent?.includes("Use the word"));
+    expect(hidden.map((e) => e.textContent?.trim())).toEqual([sentence]);
+    const prompt = container.querySelector("[data-sit-question=w] [id^=p-]")!;
+    expect(prompt.contains(hidden[0])).toBe(true);
+    // Out of sight, but still part of a selection.
+    const { style } = hidden[0];
+    expect(style).toMatchObject({ position: "absolute", opacity: "0", width: "1px", height: "1px", overflow: "hidden" });
+    expect(style.display).not.toBe("none");
+    expect(style.visibility).toBe("");
+    expect(style.userSelect).toBe("text");
+    for (const id of ["one", "many"]) expect(container.querySelector(`[data-sit-question=${id}]`)!.textContent).not.toContain("Use the word");
+    // The box is named by the question, without it.
+    expect(screen.getByRole("textbox", { name: "1. Prompt w" })).toBe(box());
+  });
+
   it("stops and says so when the exam is open somewhere else", async () => {
     superseded = true;
     render(<SitRunner {...props} />);
@@ -143,6 +178,9 @@ describe("SitRunner", () => {
     fireEvent(window, new Event("pagehide"));
     await screen.findByText("This exam is open somewhere else. Carry on there, or press the button to carry on here instead.");
     expect(screen.queryByRole("textbox")).toBeNull();
+    const held = localStorage.getItem("bsms-sit:c");
+    fireEvent(window, new Event("beforeprint"));
+    expect(localStorage.getItem("bsms-sit:c")).toBe(held);
     expect(screen.queryAllByRole("radio")).toHaveLength(0);
     expect(refresh).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Carry on here" }));

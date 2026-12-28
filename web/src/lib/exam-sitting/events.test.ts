@@ -175,3 +175,30 @@ describe("cleanEvents", () => {
     expect(Object.getPrototypeOf(e.data)).toBe(Object.prototype);
   });
 });
+
+describe("cleanEvents, the page's own signs", () => {
+  const data = (type: string, d: unknown, item: string | null = null) => cleanEvents([ev({ type, item, data: d })], KNOWN).map((e) => e.data);
+  const view = { w: 700, h: 800, sw: 1440, sh: 900, ext: true };
+
+  it("keeps only the fields each has", () => {
+    expect(data("qcopy", { text: "What is ikhfa?", junk: 1 }, "w")).toEqual([{ text: "What is ikhfa?" }]);
+    expect(data("view", { ...view, junk: 1 })).toEqual([view]);
+    expect(data("shot", { how: "Print Screen key", junk: 1 })).toEqual([{ how: "Print Screen key" }]);
+    expect(data("print", { junk: 1 })).toEqual([{}]);
+  });
+
+  it("cuts long text", () => {
+    expect((data("qcopy", { text: "x".repeat(9000) })[0].text as string).length).toBe(LIMITS.copyChars);
+    expect((data("shot", { how: "x".repeat(9000) })[0].how as string).length).toBe(40);
+  });
+
+  it("rounds and clamps sizes, and reads only true as true", () => {
+    expect(data("view", { w: -5, h: 1e12, sw: 1440.4, sh: 0, ext: "true" })).toEqual([{ w: 0, h: 20_000, sw: 1440, sh: 0, ext: false }]);
+    expect(data("view", { ...view, ext: 1 })[0].ext).toBe(false);
+  });
+
+  it("drops one with a field missing or of the wrong kind", () => {
+    for (const w of [undefined, null, "700", NaN, Infinity, {}]) expect(data("view", { ...view, w })).toEqual([]);
+    for (const bad of [null, [], {}, { text: 5, how: 5 }]) for (const type of ["qcopy", "shot", "view"]) expect(data(type, bad)).toEqual([]);
+  });
+});

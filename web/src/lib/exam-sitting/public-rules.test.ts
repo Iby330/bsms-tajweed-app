@@ -119,6 +119,22 @@ describe("decideSync, one active page", () => {
   });
 });
 
+describe("decideSync, what the page saw", () => {
+  const seen = { events: [
+    { ...ev(1, "view"), data: { w: 1, h: 1, sw: 1, sh: 1, ext: false } }, { ...ev(2, "shot"), data: { how: "x" } },
+    ev(3, "print"), { ...ev(4, "qcopy", "w"), data: { text: "x" } },
+  ] };
+
+  it("is taken from the active page of an open, started exam and from nowhere else", () => {
+    expect(decide("open", "sitting", { ...seen, page: A }, A).events.map((e) => e.type)).toEqual(["view", "shot", "print", "qcopy"]);
+    expect(decide("open", "sitting", { ...seen, page: B }, A).events).toEqual([]);
+    expect(decide("open", "waiting", { ...seen, page: A }).events).toEqual([]);
+    expect(decide("open", "handed_in", { ...seen, page: A }, A).events).toEqual([]);
+    expect(decide("closed", "sitting", { ...seen, page: A }, A).events).toEqual([]);
+    expect(decide("locked", "sitting", { ...seen, page: A }, A).events).toEqual([]);
+  });
+});
+
 describe("clientTime", () => {
   const now = new Date("2026-12-29T18:00:00Z");
   it("keeps a believable time and replaces an absurd one", () => {

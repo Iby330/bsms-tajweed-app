@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { diffEdit } from "./events";
 import { awayPeriods, replayFrames, summariseCandidate, summariseItem } from "./integrity";
+import { trapSentence, trapWord } from "./trap";
 import type { SitEvent, SitEventType } from "./types";
 
 /** Builds a log the way the page does: each step gives the box's new text. */
@@ -40,6 +41,7 @@ describe("summariseItem", () => {
       typedChars: 6, pastedChars: 13, pasteCount: 1, deletedChars: 8, editCount: 4, activeMs: 3000,
       largestInsert: 3, replayText: "Hello world", matchesRecord: true,
       pastes: [{ t: 3000, text: "world, pasted", len: 13 }],
+      qcopies: [], firstAt: 1000, lastAt: 4000, visits: 1, focusMs: 0,
     });
   });
 
@@ -222,6 +224,233 @@ describe("summariseCandidate", () => {
   });
 
   it("takes nothing at all", () => {
-    expect(summariseCandidate([], {}, [])).toEqual({ items: {}, awayCount: 0, awayMs: 0, longestAwayMs: 0, flags: [] });
+    expect(summariseCandidate([], {}, [])).toEqual({ items: {}, awayCount: 0, awayMs: 0, longestAwayMs: 0, window: { seen: false, share: null, second: false }, flags: [] });
   });
+});
+
+/** Types `text` into `item` a key at a time, `ms` apart, from `from`. Returns the time of the last key. */
+function keys(l: ReturnType<typeof log>, item: string, text: string, from: number, ms = 200): number {
+  let t = from;
+  for (const c of text) {
+    l.at(t).set(item, (l.text[item] ?? "") + c);
+    t += ms;
+  }
+  return t - ms;
+}
+const texts = (l: ReturnType<typeof log>) => Object.fromEntries(Object.entries(l.text).map(([k, text]) => [k, { text }]));
+const flagsOf = (l: ReturnType<typeof log>, ids: string[], candidateId?: string) =>
+  summariseCandidate(l.events, texts(l), ids, { candidateId }).flags;
+const words = (n: number) => "the noon is hidden here ".repeat(Math.ceil(n / 24)).slice(0, n);
+
+describe("copying the question", () => {
+  it("gives one flag a question, with a count, and keeps what was copied", () => {
+    const l = log().at(5).add("qcopy", "a", { text: "What is ikhfa?" }).at(9).add("qcopy", "a", { text: "ikhfa" })
+      .at(7).add("qcopy", "b", { text: "x" }).at(8).add("qcopy", null, { text: "all of it" }).add("copy", "b", { text: "mine" });
+    const s = summariseCandidate(l.events, {}, ["a", "b"]);
+    expect(s.flags).toEqual([
+      { kind: "qcopy", item: "a", t: 5, detail: "Copied text from the question 2 times." },
+      { kind: "qcopy", item: "b", t: 7, detail: "Copied text from the question." },
+      { kind: "qcopy", item: null, t: 8, detail: "Copied text from the exam page." },
+    ]);
+    expect(s.items.a.qcopies).toEqual([{ t: 5, text: "What is ikhfa?" }, { t: 9, text: "ikhfa" }]);
+  });
+});
+
+describe("the hidden word", () => {
+  const word = trapWord("c", "q");
+
+  it("is flagged in an answer, whatever its case", () => {
+    const l = log().set("q", `The ${word.toUpperCase()} is hidden.`);
+    expect(flagsOf(l, ["q"], "c")).toEqual([{
+      kind: "trap", item: "q", t: null,
+      detail: `The answer uses the word "${word}". That word is hidden in the question and is only seen when the question is copied out of the page.`,
+    }]);
+  });
+
+  it("is flagged in a paste even when it was then taken out", () => {
+    const l = log().at(4).paste("q", trapSentence(word)).at(5).set("q", "", "deleteContentBackward");
+    expect(flagsOf(l, ["q"], "c").filter((f) => f.kind === "trap")).toEqual([{
+      kind: "trap", item: "q", t: 4,
+      detail: `Pasted text with the word "${word}" in it. That word is hidden in the question and is only seen when the question is copied out of the page.`,
+    }]);
+  });
+
+  it("is found past the point where the paste event was cut", () => {
+    const l = log().at(4).add("paste", "q", { text: "x", len: 6000 }).set("q", `${"x ".repeat(3000)}${word}`, "insertFromPaste").set("q", "");
+    expect(flagsOf(l, ["q"], "c").filter((f) => f.kind === "trap")).toHaveLength(1);
+  });
+
+  it("says nothing without a student, for a longer word, or for another question's word", () => {
+    const other = trapWord("c", "other") === word ? "nothing" : trapWord("c", "other");
+    expect(flagsOf(log().set("q", word), ["q"]).map((f) => f.kind)).toEqual([]);
+    expect(flagsOf(log().set("q", `${word}ish ${other}`), ["q"], "c").map((f) => f.kind)).toEqual([]);
+  });
+
+  it("is never looked for in a multiple choice question", () => {
+    const l = log().add("choice", "q", { choices: [1] });
+    expect(summariseCandidate(l.events, { q: { choices: [1] } }, ["q"], { candidateId: "c" }).flags).toEqual([]);
+  });
+});
+
+describe("the window", () => {
+  const view = (w: number, over = {}) => ({ w, h: 900, sw: 1440, sh: 900, ext: false, ...over });
+
+  it("flags the first time it was narrow, in rough words", () => {
+    const at = (w: number) => flagsOf(log().at(1).add("view", null, view(1440)).at(2).add("view", null, view(w)).at(3).add("view", null, view(500)), []);
+    expect(at(720)).toEqual([{ kind: "narrow", item: null, t: 2, detail: "The exam window took up about half of the screen." }]);
+    expect(at(480)[0].detail).toContain("about a third of the screen");
+    expect(at(960)[0].detail).toContain("about two thirds of the screen");
+    expect(at(320)[0].detail).toContain("about a quarter of the screen");
+    expect(at(1008)[0].t).toBe(3); // 0.7 exactly is not narrow
+  });
+
+  it("flags a second screen once", () => {
+    const l = log().at(1).add("view", null, view(1440, { ext: true })).at(2).add("view", null, view(1400, { ext: true }));
+    expect(flagsOf(l, [])).toEqual([{ kind: "screens", item: null, t: 1, detail: "A second screen was connected." }]);
+    expect(summariseCandidate(l.events, {}, []).window).toEqual({ seen: true, share: 1400 / 1440, second: true });
+  });
+
+  it("never flags a phone, its keyboard, or a broken event", () => {
+    const l = log().add("view", null, view(390, { sw: 844, h: 300, ext: true })).add("view", null, {}).add("view", null, view(100, { sw: 1023 }));
+    expect(flagsOf(l, [])).toEqual([]);
+    expect(summariseCandidate(l.events, {}, []).window).toEqual({ seen: true, share: null, second: false });
+  });
+});
+
+describe("typing patterns", () => {
+  const kinds = (l: ReturnType<typeof log>) => flagsOf(l, ["q", "r"]).map((f) => f.kind);
+
+  it("flags a long answer typed with almost no corrections", () => {
+    const l = log();
+    keys(l, "q", words(200), 0);
+    expect(flagsOf(l, ["q"])).toEqual([{
+      kind: "steady", item: "q", t: null,
+      detail: "Typed 200 characters with almost no corrections. People writing their own answer usually correct more.",
+    }]);
+  });
+
+  it("does not flag a short answer, ordinary corrections, or one with a paste in it", () => {
+    const short = log();
+    keys(short, "q", words(199), 0);
+    expect(kinds(short)).toEqual([]);
+
+    const corrected = log();
+    let t = 0;
+    for (let i = 0; i < 10; i++) {
+      t = keys(corrected, "q", "إخفاء النون الساكنة عند", t + 300);
+      corrected.at((t += 300)).set("q", corrected.text.q.slice(0, -1), "deleteContentBackward");
+    }
+    expect(kinds(corrected)).toEqual([]);
+
+    const pasted = log().paste("q", "abc");
+    keys(pasted, "q", words(300), 10);
+    expect(kinds(pasted)).toEqual([]);
+  });
+
+  it("does not call dictation typing", () => {
+    const l = log();
+    for (let i = 1; i <= 6; i++) l.at(i * 60_000).set("q", (l.text.q ?? "") + words(50));
+    expect(new Set(kinds(l))).toEqual(new Set(["big_insert"]));
+  });
+
+  it("flags a long pause and then a long run", () => {
+    const l = log().at(0).add("focus", "q");
+    keys(l, "q", words(180), 70_000);
+    expect(flagsOf(l, ["q"])).toEqual([{
+      kind: "burst", item: "q", t: 70_000, detail: "Paused for 1 min 10 s, then typed 180 characters without stopping or correcting.",
+    }]);
+  });
+
+  it("flags it part way through an answer too, once, for the longest run", () => {
+    const l = log();
+    const a = keys(l, "q", "I think ", 0);
+    const b = keys(l, "q", words(120), a + 45_000);
+    keys(l, "q", words(130), b + 50_000);
+    expect(flagsOf(l, ["q"]).filter((f) => f.kind === "burst").map((f) => f.detail))
+      .toEqual(["Paused for 50 s, then typed 130 characters without stopping or correcting."]);
+  });
+
+  it("does not flag a run that is too short, broken by a stop or a correction, or after a short pause", () => {
+    const run = (gap: number, first: number, middle: (l: ReturnType<typeof log>, t: number) => number, second: number) => {
+      const l = log().at(0).add("focus", "q");
+      const t = middle(l, keys(l, "q", words(first), gap));
+      keys(l, "q", words(second), t);
+      return kinds(l).filter((k) => k === "burst");
+    };
+    const on = (_l: unknown, t: number) => t + 200;
+    expect(run(45_000, 60, on, 60)).toEqual(["burst"]);
+    expect(run(44_999, 60, on, 60)).toEqual([]);
+    expect(run(45_000, 60, on, 59)).toEqual([]);
+    expect(run(45_000, 60, (_l, t) => t + 3_001, 60)).toEqual([]);
+    expect(run(45_000, 60, (l, t) => {
+      l.at(t + 200).set("q", l.text.q.slice(0, -1), "deleteContentBackward");
+      return t + 400;
+    }, 60)).toEqual([]);
+  });
+
+  it("does not call work on another question a pause, or typing in a box never focused before", () => {
+    const l = log().at(0).add("focus", "q").at(1).set("q", "a");
+    const t = keys(l, "r", "short answer", 2_000, 5_000);
+    keys(l, "q", words(150), t + 10_000);
+    expect(kinds(l)).toEqual([]);
+    const cold = log().at(0).add("start");
+    keys(cold, "q", words(150), 100_000);
+    expect(kinds(cold)).toEqual([]);
+  });
+
+  it("flags typing faster than people type", () => {
+    const l = log();
+    keys(l, "q", words(100), 0, 91);
+    expect(flagsOf(l, ["q"])).toEqual([
+      { kind: "fast", item: "q", t: null, detail: "Typed faster than most people can type (11 characters a second)." },
+    ]);
+    const ok = log();
+    keys(ok, "q", words(100), 0, 125);
+    keys(ok, "r", words(79), 100_000, 50);
+    expect(kinds(ok)).toEqual([]);
+  });
+});
+
+describe("time and order", () => {
+  it("gives when each question was worked on, how often, and for how long", () => {
+    const l = log().at(0).add("start").at(10).add("focus", "a").at(20).set("a", "x").at(1010).add("blur", "a")
+      .at(2000).add("choice", "m", { choices: [0] }).at(3000).add("choice", "m", { choices: [1] })
+      .at(4000).add("focus", "a").at(4500).set("a", "xy").at(5000).add("blur", "a");
+    const { items } = summariseCandidate(l.events, { a: { text: "xy" }, m: { choices: [1] } }, ["a", "m", "none"]);
+    expect(items.a).toMatchObject({ firstAt: 20, lastAt: 4500, visits: 2, focusMs: 2000 });
+    expect(items.m).toMatchObject({ firstAt: 2000, lastAt: 3000, visits: 1, focusMs: null });
+    expect(items.none).toMatchObject({ firstAt: null, lastAt: null, visits: 0, focusMs: 0 });
+  });
+
+  it("leaves time away, and time after a reload, out of the time in the box", () => {
+    const l = log().at(0).add("focus", "a").at(1000).add("hidden").at(5000).add("visible").at(6000).set("a", "x")
+      .at(90_000).add("resume").at(95_000).add("focus", "b").at(96_000).set("b", "x");
+    const { items } = summariseCandidate(l.events, {}, ["a", "b"]);
+    expect(items.a.focusMs).toBe(2000);
+    expect(items.b.focusMs).toBe(1000);
+  });
+});
+
+describe("screenshot and print", () => {
+  it("flags both, against the page", () => {
+    const l = log().at(2).add("print").at(1).add("shot", null, { how: "Print Screen key" });
+    expect(flagsOf(l, [])).toEqual([
+      { kind: "shot", item: null, t: 1, detail: "Pressed screenshot keys (Print Screen key)." },
+      { kind: "print", item: null, t: 2, detail: "Opened the print window." },
+    ]);
+  });
+});
+
+it("puts the strongest evidence first", () => {
+  const word = trapWord("c", "a");
+  const l = log().at(1).add("focus", "b").at(2).add("hidden").at(20_000).add("visible")
+    .at(20_001).add("view", null, { w: 700, h: 900, sw: 1440, sh: 900, ext: true })
+    .at(20_002).add("print").add("shot", null, { how: "x" }).at(20_003).add("qcopy", "a", { text: "q" })
+    .at(20_004).set("d", LONG).at(20_005).paste("a", `${word} and a good deal more`);
+  keys(l, "b", words(300), 80_000, 90);
+  const s = summariseCandidate(l.events, { ...texts(l), c: { text: "x" } }, ["a", "b", "c", "d"], { candidateId: "c" });
+  expect(s.flags.map((f) => f.kind)).toEqual([
+    "trap", "trap", "paste", "qcopy", "print", "shot", "narrow", "screens", "away", "big_insert", "no_record", "fast", "burst", "steady",
+  ]);
+  for (const f of s.flags) expect(f.detail).toMatch(/^[^—!]*\.$/);
 });

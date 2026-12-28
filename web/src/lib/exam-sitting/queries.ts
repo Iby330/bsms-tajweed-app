@@ -127,7 +127,7 @@ export async function loadLive(id: string): Promise<LiveSitting | null> {
         submitted_at: c.submitted_at,
         last_seen_at: c.last_seen_at,
         answered: answeredCount(answers),
-        flagCount: c.started_at ? flagCount(await eventsSoFar(db, c.id), answers, isWriting(state, who)) : 0,
+        flagCount: c.started_at ? flagCount(await eventsSoFar(db, c.id), answers, isWriting(state, who), { candidateId: c.id }) : 0,
       };
     }),
   );

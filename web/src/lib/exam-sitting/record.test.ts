@@ -4,6 +4,7 @@ import { answeredCount, flagCount, heldUpTo, isWriting } from "./live";
 import { replaySteps, stepsToEvents } from "./replay";
 import { parseAnswers, parseSnapshot, toSitEvents } from "./rows";
 import { pageTimeline } from "./timeline";
+import { trapWord } from "./trap";
 import type { SitEvent, SitEventType } from "./types";
 
 const ev = (seq: number, type: SitEventType, t: number, data: Record<string, unknown> = {}, item: string | null = null): SitEvent => ({ seq, t, item, type, data });
@@ -27,6 +28,18 @@ describe("pageTimeline", () => {
   });
 });
 
+describe("pageTimeline, the page's own signs", () => {
+  it("lists screenshot keys, printing, and copying that was not from one question", () => {
+    const events = [
+      ev(1, "shot", 1000, { how: "Print Screen key" }), ev(2, "print", 2000), ev(3, "qcopy", 3000, { text: "Section A" }),
+      ev(4, "qcopy", 4000, { text: "x" }, "q"),
+    ];
+    expect(pageTimeline(events).map((m) => m.text)).toEqual([
+      "Pressed screenshot keys (Print Screen key)", "Opened the print window", "Copied from the exam page: “Section A”",
+    ]);
+  });
+});
+
 describe("live counts", () => {
   it("counts answers with something in them", () => {
     expect(answeredCount({ a: { text: " \n" }, b: { text: "x" }, c: { choices: [] }, d: { choices: [0] } })).toBe(2);
@@ -37,15 +50,27 @@ describe("live counts", () => {
       ev(1, "start", 0), ev(2, "paste", 1000, { text: "y".repeat(30), len: 30 }, "q"), ev(3, "hidden", 2000), ev(4, "visible", 60_000), edit(5, 0, "", "typed", "r"),
     ];
     const answers = { r: { text: "different" }, s: { text: "from nowhere" } };
-    expect(flagCount(events, answers, false)).toBe(summariseCandidate(events, answers, ["q", "r", "s", "untouched"]).flags.length);
-    expect(flagCount(events, answers, false)).toBe(4);
+    expect(flagCount(events, answers, false, { candidateId: "c" })).toBe(summariseCandidate(events, answers, ["q", "r", "s", "untouched"]).flags.length);
+    expect(flagCount(events, answers, false, { candidateId: "c" })).toBe(4);
   });
 
   it("does not hold an answer against its record while the student is still writing", () => {
     const events = [ev(1, "paste", 1000, { text: "y".repeat(30), len: 30 }, "q"), edit(2, 0, "", "typed", "r")];
     const answers = { r: { text: "typed more" }, s: { text: "from nowhere" } };
-    expect(flagCount(events, answers, true)).toBe(1);
-    expect(flagCount(events, answers, false)).toBe(3);
+    expect(flagCount(events, answers, true, { candidateId: "c" })).toBe(1);
+    expect(flagCount(events, answers, false, { candidateId: "c" })).toBe(3);
+  });
+
+  it("leaves how an answer was typed until it is finished", () => {
+    const events = Array.from({ length: 300 }, (_, i) => ev(i + 1, "edit", i * 50, { pos: i, del: "", ins: "a", inputType: "insertText" }, "q"));
+    const answers = { q: { text: "a".repeat(300) } };
+    expect(flagCount(events, answers, true, { candidateId: "c" })).toBe(0);
+    expect(flagCount(events, answers, false, { candidateId: "c" })).toBe(2); // fast, steady
+  });
+
+  it("counts the hidden word while they write", () => {
+    const word = trapWord("c", "q");
+    expect(flagCount([edit(1, 0, "", word)], { q: { text: word } }, true, { candidateId: "c" })).toBe(1);
   });
 
   it("calls a student still writing only while the exam is open to them", () => {

@@ -1,16 +1,19 @@
 "use client";
 
-import { memo, useState, type ReactNode } from "react";
+import { memo, useState, type CSSProperties, type ReactNode } from "react";
 import { MixedText } from "@/components/app/mixed-text";
 import { QuestionPrompt, type RenderQuran } from "@/components/exam-builder/question-prompt";
 import { Textarea } from "@/components/ui/textarea";
 import { marksLabel } from "@/lib/exam-builder/numbering";
+import { trapSentence } from "@/lib/exam-sitting/trap";
 import { LIMITS, type Answer, type StudentItem } from "@/lib/exam-sitting/types";
 import type { Recorder } from "./sit-recorder";
 import { isAnswered } from "./sit-text";
 
 type Props = {
   item: StudentItem;
+  /** This student's hidden word for a written question. Undefined for multiple choice, which never has one. */
+  hiddenWord: string | undefined;
   imageUrls: Record<string, string>;
   renderQuran: RenderQuran;
   /** Null while the server's HTML has no script behind it yet: nothing can be typed unrecorded. */
@@ -21,19 +24,30 @@ type Props = {
   onAnswered: (id: string, answered: boolean) => void;
 };
 
+/**
+ * Out of sight and out of the way, but still in a selection and in what is
+ * copied. So not `display: none`, `visibility: hidden` or `user-select: none`,
+ * which would leave it out. Inline, so it cannot show before the CSS arrives.
+ */
+const UNSEEN: CSSProperties = {
+  position: "absolute", width: "1px", height: "1px", overflow: "hidden", opacity: 0,
+  fontSize: "1px", lineHeight: "1px", whiteSpace: "nowrap", pointerEvents: "none", userSelect: "text",
+};
+
 export const SitQuestion = memo(function SitQuestion(props: Props) {
-  const { item, imageUrls, renderQuran } = props;
+  const { item, hiddenWord, imageUrls, renderQuran } = props;
   const labelledBy = `n-${item.id} p-${item.id}`;
   return (
-    <div className="sit-q space-y-3">
+    <div data-sit-question={item.id} className="sit-q space-y-3">
       <div className="flex items-baseline gap-2 font-bold">
         <span id={`n-${item.id}`}>{item.number}.</span>
-        <div id={`p-${item.id}`} className="min-w-0 flex-1 break-words">
+        <div id={`p-${item.id}`} className="relative min-w-0 flex-1 break-words">
           <QuestionPrompt
             prompt={item.prompt} images={item.promptImages} imageUrls={imageUrls}
             quran={item.promptQuran} renderQuran={renderQuran} variant="screen"
           />
           {item.selectMany ? <p className="mt-1 font-normal">(Select all that apply)</p> : null}
+          {item.kind === "short" && hiddenWord ? <span aria-hidden="true" style={UNSEEN}>{trapSentence(hiddenWord)}</span> : null}
         </div>
         <span className="shrink-0 whitespace-nowrap">{marksLabel(item.marks)}</span>
       </div>

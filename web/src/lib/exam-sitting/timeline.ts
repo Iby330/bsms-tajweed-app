@@ -1,5 +1,5 @@
 /** What happened to the page during a sitting, as a list a teacher reads. */
-import { awayPeriods } from "./integrity";
+import { awayPeriods, shotWords } from "./integrity";
 import { duration } from "./format";
 import type { SitEvent, SitEventType } from "./types";
 
@@ -22,6 +22,12 @@ export function pageTimeline(events: SitEvent[]): Moment[] {
     if (e.type === "start") return [{ t: e.t, text: "Started the exam" }];
     if (e.type === "resume") return [{ t: e.t, text: "Opened the page again after a reload" }];
     if (e.type === "handin") return [{ t: e.t, text: "Handed in" }];
+    if (e.type === "shot") return [{ t: e.t, text: shotWords(e) }];
+    if (e.type === "print") return [{ t: e.t, text: "Opened the print window" }];
+    // Copied from one question, it is shown under that question.
+    if (e.type === "qcopy" && e.item === null && typeof e.data.text === "string") {
+      return [{ t: e.t, text: `Copied from the exam page: “${e.data.text}”` }];
+    }
     return [];
   });
   // Stable, so coming back is listed before the hand-in that showed it.

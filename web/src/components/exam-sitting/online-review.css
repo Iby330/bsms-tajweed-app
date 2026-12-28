@@ -54,6 +54,14 @@
     print-color-adjust: exact;
     -webkit-print-color-adjust: exact;
   }
+  /* A closed list would print as its title alone. */
+  .online-review details::details-content {
+    content-visibility: visible;
+    block-size: auto;
+  }
+  .online-review summary {
+    list-style: none;
+  }
   .online-review .masthead {
     padding: 0 0 16px;
   }

@@ -62,8 +62,10 @@ export function SitStart({ token, candidateId, title, name, notes, opensAt }: {
       <section className="space-y-2">
         <h2 className="text-base">What this page records</h2>
         <p>
-          This page records everything you type, paste, delete and change in each answer. It also records when you
-          leave this page and when you come back. Your teacher sees this record.
+          This page records everything you type, paste, delete and change in each answer, and anything you copy. It
+          also records when you leave this page and when you come back, the size of the window and whether a second
+          screen is connected, and attempts to take a screenshot or print, where it can see them. Your teacher sees
+          this record.
         </p>
         <p>Your answers save by themselves as you write.</p>
       </section>

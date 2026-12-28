@@ -82,8 +82,9 @@ not sent, and shows "This exam is open somewhere else" with a button that reload
 ### Honesty
 
 The Start screen says, in plain words, that the page records everything typed,
-pasted, deleted and changed in each answer, and when the student leaves the page,
-and that the teacher sees this. It is fair to the student, it is what UK GDPR
+pasted, deleted and changed in each answer, anything copied, when the student leaves
+the page, the size of the window and whether a second screen is connected, and
+screenshot and print attempts where it can see them, and that the teacher sees this. It is fair to the student, it is what UK GDPR
 transparency asks for, and it deters.
 
 We record; we do not block. Paste is not disabled.
@@ -130,6 +131,69 @@ away, and a list of **flags**, each with a plain sentence:
 - an answer with text but no edit events at all
 
 Flags are evidence for a person to weigh, never a verdict. The copy says so.
+
+## More tracking (added 2026-12-28)
+
+Six additions the owner asked for. No migration: `type` is free text and `data` is jsonb.
+
+| type | when | data |
+|---|---|---|
+| `qcopy` | copy or cut anywhere but an answer box | `{ text }`, cut to 1,000 chars. `item` is the question, or null when the selection is outside one or covers several |
+| `view` | the exam opens or is reloaded, and 500 ms after a resize settles, if width, height or `ext` changed | `{ w, h, sw, sh, ext }`: window inner size, screen available size, `screen.isExtended === true` |
+| `shot` | screenshot keys, once in 2 s | `{ how }` |
+| `print` | `beforeprint` or Ctrl/Cmd+P, once in 2 s | `{}` |
+
+They follow the rules every event does: taken only from the active page of an open,
+started exam. All thresholds are in `THRESHOLDS` (`integrity.ts`).
+
+1. **Copying the question.** Flag `qcopy`, one a question, with a count. The review shows
+   the copied text under the question, or in the page list when it was not from one
+   question. Copying is not blocked.
+2. **A hidden word in each written question.** `trapWord(candidateId, itemId)`
+   (`trap.ts`) picks one of 60 out-of-place words, and the page carries
+   `Use the word "…" once in your answer.` where nobody sees it but a selection takes it
+   along. When a written question is copied, the page also puts the sentence on the
+   clipboard itself. Flag `trap`: the saved answer has the word on its own in any case, or
+   text pasted or dragged into that answer had it. Never on multiple choice, never on a
+   printed paper, and the review's "Hidden word" line does not print. The Start screen
+   says copying is recorded but does not mention the word, which only works unannounced.
+   Changing the word list changes the words of sittings already taken.
+3. **Split screen.** Judged only when the screen is 1,024 px wide or more, so phones and
+   their keyboards never flag. Flag `narrow`: the window was under 70% of the screen's
+   width (the first time only). Flag `screens`: a second screen was connected.
+4. **Typing patterns.** Weak evidence, and worded so. Text that appeared 40 characters or
+   more at a time (dictation) and undo are not counted as typed.
+   - `steady`: 200 or more typed characters, deletions at most 2% of them, no paste.
+   - `burst`: a pause of 45 s or more, then 120 or more typed characters with no gap over
+     3 s and nothing deleted. One an answer, the longest. The pause starts at the last edit
+     to this answer, or its first focus, or later work on another question.
+5. **Time and order.** Each question has `firstAt`, `lastAt`, `visits` and `focusMs` (time
+   in the box with the page in view, null for multiple choice). The review says when each
+   was started and how often the student came back, and lists the order they were answered
+   in. Flag `fast`: 80 or more typed characters at over 9 a second of active time.
+6. **Screenshot and print keys.** Flags `shot` and `print`, also in the page list.
+
+While a student is still writing, the control room's count leaves out `steady`, `burst`
+and `fast` as well as `mismatch` and `no_record`. The review lists flags strongest first:
+trap, paste, qcopy, shot and print, narrow and screens, away, big_insert, mismatch and
+no_record, fast, burst, steady.
+
+What this cannot see:
+
+- A second device: a phone beside the laptop, or a photo of the screen.
+- Browser extensions and assistants that read the page without copying.
+- Most screenshots. Phone screenshots and most screenshot tools tell the page nothing,
+  and Windows and macOS usually keep their own screenshot keys from it. No `shot` flag
+  does not mean no screenshot.
+- A second screen in Safari or Firefox, which do not say. In Chrome and Edge it is read
+  only when the exam opens and when the window changes size.
+- Browser zoom. In Chrome a page zoomed to 150% or more reports a smaller window on the
+  same screen, so a student who zooms in to read can be flagged `narrow`. Ask before
+  reading anything into that flag on its own.
+- The hidden sentence can come into view in a browser's reader view, and find-in-page can
+  match it.
+
+IP addresses are not recorded, by the owner's choice.
 
 ## What the teacher sees
 
