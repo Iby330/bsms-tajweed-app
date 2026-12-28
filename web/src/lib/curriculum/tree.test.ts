@@ -225,7 +225,7 @@ describe("buildTree — locking", () => {
     expect(t2.lockedWeeks.map((w) => w.number)).toEqual([1, 2]);
   });
 
-  it("gives Term 2 of 2026/27 six weeks in both sections' calendars", () => {
+  it("gives Term 2 of 2026/27 six weeks, on a Thursday or a Wednesday calendar", () => {
     const opens = (first: string, n: number) =>
       new Date(Date.parse(first) + (n - 1) * 7 * 86_400_000).toISOString();
     const count = (first: string) => [1, 2, 3, 4, 5, 6, 7, 8]

@@ -90,7 +90,7 @@ export function BulkBar({ sel, states, ctx, viewed, onClear, onHeight }: {
               key={mode}
               heading={mode === "opens" ? `Release date for ${sel.length} selected` : `Deadline for ${hw.length} selected`}
               verb={mode === "opens" ? "Opens" : "Due"}
-              initial={mode === "opens" ? sel.map((x) => st(x).opens ?? nowIso).sort()[0] : nextClassAt(schedule, data.section, nowIso)}
+              initial={mode === "opens" ? sel.map((x) => st(x).opens ?? nowIso).sort()[0] : nextClassAt(schedule, data.section, ctx.viewedTerm, nowIso)}
               nowIso={nowIso} classDays={ctx.classDays} saving={false}
               check={(v) => {
                 if (mode === "due") { const bad = sel.find((x) => x.homework && (st(x).opens ?? "") >= v); return bad ? `${bad.title} opens after that. Pick a later deadline.` : null; }

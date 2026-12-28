@@ -124,11 +124,11 @@ export function ScheduleRow({ it, s, ctx, showCourse, open, setOpen, selected, o
             <span className="label mr-1">Quick</span>
             <Button size="sm" variant="outline" className={cn(tap, press)} onClick={() => {
               setOpen(null);
-              const stale = !!it.homework && !!s.due && s.due <= nowIso, nc = nextClassAt(schedule, data.section, nowIso);
+              const stale = !!it.homework && !!s.due && s.due <= nowIso, nc = nextClassAt(schedule, data.section, ctx.viewedTerm, nowIso);
               ctx.patch([k], { opensAt: nowIso, held: false, ...(stale ? { dueAt: nc } : {}) }, `${it.title} is open to students now${stale ? `, due ${when(nc)}` : ""}.`);
             }}>Open now</Button>
             {it.homework && (() => {
-              const nc = nextClassAt(schedule, data.section, s.opens && s.opens > nowIso ? s.opens : nowIso);
+              const nc = nextClassAt(schedule, data.section, ctx.viewedTerm, s.opens && s.opens > nowIso ? s.opens : nowIso);
               return <Button size="sm" variant="outline" className={cn(tap, press)} onClick={() => { setOpen(null); ctx.patch([k], { dueAt: nc }, `${it.title} is due ${when(nc)}.`); }}>Due at next class ({when(nc)})</Button>;
             })()}
             {s.held && <Button size="sm" variant="outline" className={cn(tap, press)} onClick={() => { setOpen(null); ctx.patch([k], { held: false }, `${it.title} is released.`); }}>Release</Button>}

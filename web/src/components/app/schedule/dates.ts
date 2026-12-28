@@ -51,18 +51,34 @@ export function rel(iso: string, nowIso: string): string {
 
 export const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
-/** The week calendar's own pattern, which the default box starts from. */
-export const SECTION_DEFAULT: Record<string, { open: WeekdayTime; due: WeekdayTime & { weeksAfter: number } }> = {
+type Pattern = { open: WeekdayTime; due: WeekdayTime & { weeksAfter: number } };
+/** The pattern to state when the schedule carries no weeks to read it from. */
+const SECTION_DEFAULT: Record<string, Pattern> = {
   brothers: { open: { weekday: 4, time: "13:00" }, due: { weekday: 1, time: "14:00", weeksAfter: 0 } },
   sisters: { open: { weekday: 3, time: "18:00" }, due: { weekday: 2, time: "18:00", weeksAfter: 0 } },
 };
-export function ruleShown(schedule: ClassSchedule, section: string) {
-  const def = SECTION_DEFAULT[section] ?? SECTION_DEFAULT.brothers;
+const weekdayTime = (iso: string): WeekdayTime => {
+  const p = londonParts(Date.parse(iso));
+  return { weekday: new Date(Date.UTC(p.y, p.mo - 1, p.d)).getUTCDay(), time: `${pad(p.h)}:${pad(p.mi)}` };
+};
+/**
+ * The week calendar's own pattern in a term, which the default box starts
+ * from. Read off the term's last week, because a section's days can differ by
+ * term (the sisters keep the brothers' in Term 2 of 2026/27, 0167) and a
+ * first week is often moved by hand.
+ */
+function calendarPattern(schedule: ClassSchedule, section: string, termId: number): Pattern {
+  const w = schedule.weeksByTerm?.[termId]?.at(-1);
+  if (!w?.due_at) return SECTION_DEFAULT[section] ?? SECTION_DEFAULT.brothers;
+  return { open: weekdayTime(w.unlock_at), due: { ...weekdayTime(w.due_at), weeksAfter: 0 } };
+}
+export function ruleShown(schedule: ClassSchedule, section: string, termId: number) {
+  const def = calendarPattern(schedule, section, termId);
   return { open: schedule.rule?.open ?? def.open, due: schedule.rule?.due ?? def.due };
 }
 /** The rule to store: a part equal to the calendar's is the calendar's (null). */
-export function ruleToStore(section: string, open: WeekdayTime, due: WeekdayTime & { weeksAfter: number }): ClassRule | null {
-  const def = SECTION_DEFAULT[section] ?? SECTION_DEFAULT.brothers;
+export function ruleToStore(schedule: ClassSchedule, section: string, termId: number, open: WeekdayTime, due: WeekdayTime & { weeksAfter: number }): ClassRule | null {
+  const def = calendarPattern(schedule, section, termId);
   const same = (a: object, b: object) => JSON.stringify(a) === JSON.stringify(b);
   const r = { open: same(open, def.open) ? null : open, due: same(due, def.due) ? null : due };
   return r.open || r.due ? r : null;
@@ -104,8 +120,8 @@ export function defaults(schedule: ClassSchedule, courseId: string, ordinal: num
   return { opens, due: defaultDueAt(schedule, sc.termId, ordinal, courseId, opens) };
 }
 /** The next class at the class's due time, after `afterIso`. */
-export function nextClassAt(schedule: ClassSchedule, section: string, afterIso: string): string {
-  const due = ruleShown(schedule, section).due;
+export function nextClassAt(schedule: ClassSchedule, section: string, termId: number, afterIso: string): string {
+  const due = ruleShown(schedule, section, termId).due;
   return nextWeekdayAt(afterIso, due.weekday, due.time, 0);
 }
 

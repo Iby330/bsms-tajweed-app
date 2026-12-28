@@ -240,9 +240,9 @@ export function ClassScheduleEditor({ data, canEdit, classParam }: { data: Edito
     placeAll([x], t, wk, `${x.placed ? "Moved" : "Added"} ${x.title} to Term ${t}, week ${wk}.`);
 
   /* ── the class default ── */
-  const shown = ruleShown(schedule, section);
+  const shown = ruleShown(schedule, section, termId);
   const changeRule = (field: "opens" | "due", opening = shown.open, due = shown.due) => {
-    const next = ruleToStore(section, opening, due);
+    const next = ruleToStore(schedule, section, termId, opening, due);
     // items with their own date for the part that changed: keep, or move?
     const after: ClassSchedule = { ...schedule, rule: next };
     const custom = items.filter((it) => { const o = st(it).own; return o && (field === "opens" ? o.opensAt : it.homework && o.dueAt); });

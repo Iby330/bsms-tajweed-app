@@ -113,7 +113,8 @@ export const SYLLABUS: Readonly<Record<GroupId, Readonly<Record<TermId, CourseKe
  * The sisters' classes follow the brothers' plans (programme lead,
  * 2026-10-03): Zukhruf the new curriculum with An-Nabawi, Rayyan the normal
  * one without Mabādi', Hareer the normal one with it, and Salsabeel, a basics
- * class, the same as Al-Aqsa. Their weeks run Wednesday to Wednesday (0052).
+ * class, the same as Al-Aqsa. Their weeks run Wednesday to Wednesday (0052),
+ * except in Term 2, which keeps the brothers' dates (0167).
  * Hareer and Salsabeel were the other way round until 0068: the plans had
  * been set against the wrong teachers (programme lead, 2026-10-09).
  *
