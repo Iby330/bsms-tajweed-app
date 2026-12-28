@@ -187,9 +187,8 @@ What this cannot see:
   does not mean no screenshot.
 - A second screen in Safari or Firefox, which do not say. In Chrome and Edge it is read
   only when the exam opens and when the window changes size.
-- Browser zoom. In Chrome a page zoomed to 150% or more reports a smaller window on the
-  same screen, so a student who zooms in to read can be flagged `narrow`. Ask before
-  reading anything into that flag on its own.
+- Browser zoom does not count: the window is measured by its outer size, which zooming
+  the page does not change.
 - The hidden sentence can come into view in a browser's reader view, and find-in-page can
   match it.
 

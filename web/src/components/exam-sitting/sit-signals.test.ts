@@ -39,8 +39,8 @@ describe("watchPage", () => {
   beforeEach(() => {
     vi.useFakeTimers();
     record = vi.fn();
-    window.innerWidth = 1200;
-    window.innerHeight = 800;
+    window.innerWidth = 1200; window.outerWidth = 1200;
+    window.innerHeight = 800; window.outerHeight = 800;
     document.body.innerHTML = `
       <h2 id="title">Section A</h2>
       <div data-sit-question="w"><p id="pw">What is ikhfa?</p><span>${trapSentence("tapestry")}</span><textarea id="box">my answer</textarea></div>
@@ -120,10 +120,10 @@ describe("watchPage", () => {
     window.dispatchEvent(new Event("resize"));
     vi.advanceTimersByTime(500);
     expect(seen("view")).toHaveLength(1);
-    window.innerWidth = 900;
+    window.innerWidth = 900; window.outerWidth = 900;
     window.dispatchEvent(new Event("resize"));
     vi.advanceTimersByTime(400);
-    window.innerWidth = 600;
+    window.innerWidth = 600; window.outerWidth = 600;
     window.dispatchEvent(new Event("resize"));
     vi.advanceTimersByTime(499);
     expect(seen("view")).toHaveLength(1);
@@ -163,7 +163,7 @@ describe("watchPage", () => {
   });
 
   it("lets go of everything when it is stopped", () => {
-    window.innerWidth = 700;
+    window.innerWidth = 700; window.outerWidth = 700;
     window.dispatchEvent(new Event("resize"));
     stop();
     record.mockClear();

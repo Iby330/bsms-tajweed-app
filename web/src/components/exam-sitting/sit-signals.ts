@@ -54,7 +54,12 @@ function questionOf(range: Range): string | null {
 function viewNow(): ViewData {
   // `isExtended` is in Chrome and Edge only.
   const { availWidth: sw, availHeight: sh, isExtended } = window.screen as Screen & { isExtended?: boolean };
-  return { w: window.innerWidth, h: window.innerHeight, sw, sh, ext: isExtended === true };
+  // The outer size, not the inner one: zooming the page in shrinks innerWidth
+  // (it is in CSS pixels) and would make a student who enlarged the text look
+  // as if they had narrowed the window. outerWidth is in the screen's own units.
+  const w = window.outerWidth || window.innerWidth;
+  const h = window.outerHeight || window.innerHeight;
+  return { w, h, sw, sh, ext: isExtended === true };
 }
 
 /** True the first time, and again once nothing has come for `REPEAT_MS`: a held key repeats. */
