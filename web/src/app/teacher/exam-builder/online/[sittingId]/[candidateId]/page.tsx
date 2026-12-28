@@ -12,9 +12,11 @@ import { loadQuranSnippets } from "@/lib/exam-builder/quran";
 import { questionRefs, snippetKey, type SnippetWord } from "@/lib/exam-builder/quran-lines";
 import { clock, clockSeconds, device, duration, longDay } from "@/lib/exam-sitting/format";
 import { summariseCandidate, type CandidateSummary } from "@/lib/exam-sitting/integrity";
+import { isWriting } from "@/lib/exam-sitting/live";
 import { mcqTotal, reviewSections } from "@/lib/exam-sitting/marking";
 import { loadCandidateReview } from "@/lib/exam-sitting/queries";
 import { replaySteps } from "@/lib/exam-sitting/replay";
+import { candidateState, sittingState } from "@/lib/exam-sitting/state";
 import { pageTimeline } from "@/lib/exam-sitting/timeline";
 
 export const metadata: Metadata = { title: "Online exam answers" };
@@ -39,6 +41,7 @@ export default async function OnlineReview({ params }: { params: Promise<{ sitti
   const summary = summariseCandidate(events, candidate.answers, items.map((i) => i.id));
   const mcq = mcqTotal(sections, candidate.answers);
   const timeline = pageTimeline(events);
+  const writing = isWriting(sittingState(sitting, new Date()), candidateState(candidate));
   // Numbers restart in each section, so with several a number alone is not enough.
   const several = sections.filter((s) => s.questions.length > 0).length > 1;
   const labels = new Map(sections.flatMap((s) =>
@@ -81,6 +84,7 @@ export default async function OnlineReview({ params }: { params: Promise<{ sitti
 
           <section aria-labelledby="flags" className="grid gap-3">
             <h2 id="flags" className="text-lg font-semibold">Things to look at</h2>
+            {writing && <p className="text-sm">This student is still writing. The record may be a few seconds behind.</p>}
             {summary.flags.length === 0 ? <p>Nothing stood out in the record.</p> : (
               <>
                 <p className="text-sm text-muted-foreground">

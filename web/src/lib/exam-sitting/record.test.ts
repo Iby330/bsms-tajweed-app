@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { replayFrames, summariseCandidate } from "./integrity";
-import { answeredCount, flagCount, heldUpTo } from "./live";
+import { answeredCount, flagCount, heldUpTo, isWriting } from "./live";
 import { replaySteps, stepsToEvents } from "./replay";
 import { parseAnswers, parseSnapshot, toSitEvents } from "./rows";
 import { pageTimeline } from "./timeline";
@@ -16,8 +16,8 @@ describe("pageTimeline", () => {
       ev(6, "hidden", 80_000), ev(7, "resume", 90_000), ev(8, "handin", 95_000),
     ];
     expect(pageTimeline(events).map((m) => `${m.t} ${m.text}`)).toEqual([
-      "1000 Started the exam", "5000 Left the page", "70000 Came back after 1 min 5 s", "80000 Left the page",
-      "90000 Came back after 10 s", "90000 Opened the page again after a reload", "95000 Handed in",
+      "1000 Started the exam", "5000 Left the page", "70000 Came back after 1 min 5 s",
+      "80000 Left the page. The record does not show them coming back.", "90000 Opened the page again after a reload", "95000 Handed in",
     ]);
   });
 
@@ -37,8 +37,22 @@ describe("live counts", () => {
       ev(1, "start", 0), ev(2, "paste", 1000, { text: "y".repeat(30), len: 30 }, "q"), ev(3, "hidden", 2000), ev(4, "visible", 60_000), edit(5, 0, "", "typed", "r"),
     ];
     const answers = { r: { text: "different" }, s: { text: "from nowhere" } };
-    expect(flagCount(events, answers)).toBe(summariseCandidate(events, answers, ["q", "r", "s", "untouched"]).flags.length);
-    expect(flagCount(events, answers)).toBe(4);
+    expect(flagCount(events, answers, false)).toBe(summariseCandidate(events, answers, ["q", "r", "s", "untouched"]).flags.length);
+    expect(flagCount(events, answers, false)).toBe(4);
+  });
+
+  it("does not hold an answer against its record while the student is still writing", () => {
+    const events = [ev(1, "paste", 1000, { text: "y".repeat(30), len: 30 }, "q"), edit(2, 0, "", "typed", "r")];
+    const answers = { r: { text: "typed more" }, s: { text: "from nowhere" } };
+    expect(flagCount(events, answers, true)).toBe(1);
+    expect(flagCount(events, answers, false)).toBe(3);
+  });
+
+  it("calls a student still writing only while the exam is open to them", () => {
+    expect(isWriting("open", "sitting")).toBe(true);
+    expect(isWriting("closed", "sitting")).toBe(false);
+    expect(isWriting("open", "handed_in")).toBe(false);
+    expect(isWriting("open", "waiting")).toBe(false);
   });
 
   it("asks again from the first gap", () => {

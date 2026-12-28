@@ -9,19 +9,21 @@ const items = new Map<string, ItemShape>([
 ]);
 const ev = (seq: number, type = "focus", item: string | null = null) => ({ seq, t: 1000, item, type, data: {} });
 const all = { start: true, answers: { w: { text: "hi" } }, events: [ev(1, "start")], handIn: true };
-const decide = (s: SittingState, c: CandidateState, body: unknown) => decideSync(s, c, body, items);
+const decide = (s: SittingState, c: CandidateState, body: unknown, active: string | null = null) => decideSync(s, c, active, body, items);
+const A = "page-aaaa";
+const B = "page-bbbb";
 
 describe("decideSync", () => {
   it.each([
     ["locked", "waiting"], ["locked", "sitting"], ["locked", "handed_in"],
     ["closed", "waiting"], ["closed", "sitting"], ["closed", "handed_in"],
   ] as const)("writes nothing when %s and %s, whatever is asked", (s, c) => {
-    expect(decide(s, c, all)).toEqual({ start: false, answers: null, events: [], handIn: false, candidate: c });
+    expect(decide(s, c, all)).toEqual({ start: false, claim: null, superseded: false, answers: null, events: [], handIn: false, candidate: c });
   });
 
   it("ignores everything before Start", () => {
     expect(decide("open", "waiting", { ...all, start: false }))
-      .toEqual({ start: false, answers: null, events: [], handIn: false, candidate: "waiting" });
+      .toEqual({ start: false, claim: null, superseded: false, answers: null, events: [], handIn: false, candidate: "waiting" });
     expect(decide("open", "waiting", { ...all, start: "true" }).start).toBe(false);
   });
 
@@ -66,6 +68,54 @@ describe("decideSync", () => {
 
   it.each([null, 5, "x", []])("does nothing with a body of %j", (body) => {
     expect(decide("open", "sitting", body)).toMatchObject({ answers: null, events: [], handIn: false });
+  });
+});
+
+describe("decideSync, one active page", () => {
+  const work = { answers: { w: { text: "a" } }, events: [ev(3)] };
+
+  it("gives the exam to the newest page that asks", () => {
+    expect(decide("open", "sitting", { page: A, claim: true })).toMatchObject({ claim: A, superseded: false });
+    expect(decide("open", "sitting", { page: B, claim: true }, A)).toMatchObject({ claim: B, superseded: false });
+    expect(decide("open", "sitting", { ...work, page: B, claim: true }, A)).toMatchObject({ claim: B, answers: work.answers });
+  });
+
+  it("takes the active page's work", () => {
+    const d = decide("open", "sitting", { ...work, page: A }, A);
+    expect(d).toMatchObject({ claim: null, superseded: false, answers: work.answers });
+    expect(d.events).toHaveLength(1);
+  });
+
+  it.each([
+    ["another page", B], ["no page, from an older build", undefined], ["a page id that is not one", { a: 1 }],
+  ])("refuses everything from %s, hand-in included", (_, page) => {
+    expect(decide("open", "sitting", { ...work, handIn: true, page }, A))
+      .toEqual({ start: false, claim: null, superseded: true, answers: null, events: [], handIn: false, candidate: "sitting" });
+  });
+
+  it("goes on taking an older build's work while no page has claimed", () => {
+    expect(decide("open", "sitting", work)).toMatchObject({ superseded: false, answers: work.answers });
+  });
+
+  it("does not let a page claim before Start, after handing in, or while shut", () => {
+    for (const [s, c] of [["open", "waiting"], ["open", "handed_in"], ["closed", "sitting"], ["locked", "sitting"]] as const) {
+      expect(decide(s, c, { page: B, claim: true }, A)).toMatchObject({ claim: null, superseded: false, answers: null, events: [] });
+    }
+  });
+
+  it("ignores a claim that names no page", () => {
+    expect(decide("open", "sitting", { ...work, claim: true }, A)).toMatchObject({ claim: null, superseded: true, answers: null });
+  });
+
+  it("starts without a page, and refuses a second tab's Start once one is active", () => {
+    expect(decide("open", "waiting", { start: true, events: [ev(1, "start")] })).toMatchObject({ start: true, superseded: false });
+    expect(decide("open", "sitting", { start: true, events: [ev(1, "start")] }, A)).toMatchObject({ start: false, superseded: true, events: [] });
+  });
+
+  it("takes a repeated hand-in's events only from the active page", () => {
+    const again = { events: [ev(8), ev(9, "handin")], handIn: true };
+    expect(decide("open", "handed_in", { ...again, page: A }, A).events).toHaveLength(2);
+    expect(decide("open", "handed_in", { ...again, page: B }, A)).toMatchObject({ superseded: true, events: [] });
   });
 });
 

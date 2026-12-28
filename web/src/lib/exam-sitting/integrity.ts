@@ -186,7 +186,9 @@ function frameKind(e: Edit): ReplayFrame["kind"] {
  * first sign of return. Switching tab fires both `winblur` and `hidden`, and
  * counts once.
  *
- * A reload ends a period too: the new page sends `resume`, not `visible`.
+ * A reload ends a period too: the new page sends `resume`, not `visible`. Such
+ * a period is closed at the last event before the `resume`. Nothing was
+ * recorded in between, and it may be that the page was shut or the exam closed.
  * Time before Start or after handing in does not count, as there was no exam
  * on the screen to leave.
  */
@@ -199,7 +201,7 @@ export function awayPeriods(events: SitEvent[]): AwayPeriod[] {
     if (from !== null) out.push({ from, to, ms: Math.max(0, to - from) });
     from = null;
   };
-  for (const e of log) {
+  for (const [i, e] of log.entries()) {
     switch (e.type) {
       case "hidden":
       case "winblur":
@@ -210,8 +212,11 @@ export function awayPeriods(events: SitEvent[]): AwayPeriod[] {
         back(e.t);
         break;
       case "start":
-      case "resume":
         back(e.t);
+        inExam = true;
+        break;
+      case "resume":
+        back(log[i - 1]?.t ?? e.t);
         inExam = true;
         break;
       case "handin":

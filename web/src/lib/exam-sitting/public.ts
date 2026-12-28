@@ -68,7 +68,7 @@ export async function syncCandidate(
   const db = supabaseAdmin();
   const now = new Date();
   const state = sittingState(sitting, now);
-  const todo = decideSync(state, candidateState(candidate), body, itemShapes(sitting.snapshot));
+  const todo = decideSync(state, candidateState(candidate), candidate.active_page, body, itemShapes(sitting.snapshot));
 
   const failed = (step: string, error: { message: string }): SyncResponse => {
     console.error("exam sitting sync", step, candidate.id, error.message);
@@ -84,20 +84,18 @@ export async function syncCandidate(
 
   const seen = {
     last_seen_at: now.toISOString(),
+    ...(todo.claim !== null ? { active_page: todo.claim } : null),
     ...(!candidate.user_agent && meta.userAgent ? { user_agent: meta.userAgent.slice(0, 500) } : null),
   };
   const { error: seenError } = await db.from("exam_sitting_candidates").update(seen).eq("id", candidate.id);
   if (seenError) return failed("seen", seenError);
 
   if (todo.answers) {
-    // Read, merge, write. The browser sends only what changed and one call at
-    // a time, so it cannot overwrite itself. Two tabs or two devices saving
-    // at the same instant still can: the later write carries the answers as
-    // it read them, without the other's. Closing that needs a database
-    // function to merge in one statement.
-    const { error } = await db.from("exam_sitting_candidates")
-      .update({ answers: { ...candidate.answers, ...todo.answers } as unknown as Json })
-      .eq("id", candidate.id).is("submitted_at", null);
+    // Merged by the database in one statement, never written back from the
+    // copy read above, which a call that overlaps this one may have changed.
+    const { error } = await db.rpc("exam_sitting_save", {
+      p_candidate: candidate.id, p_answers: todo.answers as unknown as Json,
+    });
     if (error) return failed("answers", error);
   }
 
@@ -129,6 +127,7 @@ export async function syncCandidate(
     lastSeq: await lastSeqOf(candidate.id),
     now: now.getTime(),
     opensAt: sitting.opens_at,
+    ...(todo.superseded ? { superseded: true as const } : null),
   };
 }
 

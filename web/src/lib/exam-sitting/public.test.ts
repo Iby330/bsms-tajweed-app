@@ -17,7 +17,7 @@ function fakeDb({ candidate = {}, sitting = {}, lastSeq = 0, fail = [] as string
   const rows: Record<string, unknown> = {
     exam_sitting_candidates: {
       id: "c1", sitting_id: "s1", name: "Amina", token: TOKEN, started_at: "2026-12-29T18:00:00Z", submitted_at: null,
-      last_seen_at: null, answers: { w: { text: "old" }, w2: { text: "kept" } }, user_agent: null, created_at: "", ...candidate,
+      last_seen_at: null, answers: { w: { text: "old" }, w2: { text: "kept" } }, user_agent: null, active_page: null, created_at: "", ...candidate,
     },
     exam_sittings: {
       id: "s1", opens_at: "2026-12-29T18:00:00+00:00", closed_at: null, title: "Exam", ...sitting,
@@ -47,7 +47,12 @@ function fakeDb({ candidate = {}, sitting = {}, lastSeq = 0, fail = [] as string
     };
     return b;
   };
-  vi.mocked(supabaseAdmin).mockReturnValue({ from } as never);
+  const rpc = async (name: string, args: unknown) => {
+    const c: Call = { table: name, op: "rpc", args: [args], filters: [] };
+    calls.push(c);
+    return { data: null, error: null, ...reply(c) };
+  };
+  vi.mocked(supabaseAdmin).mockReturnValue({ from, rpc } as never);
   const writes = () => calls.filter((c) => c.op !== "select");
   const patches = () => writes().filter((c) => c.op === "update").map((c) => Object.keys(c.args[0] as object).join());
   return { calls, writes, patches };
@@ -93,12 +98,27 @@ describe("syncCandidate", () => {
     expect(db.patches()).toEqual(["last_seen_at"]);
   });
 
-  it("merges the answers sent over the ones saved", async () => {
+  it("hands the database only the answers sent, clears included, to merge in one statement", async () => {
     const db = fakeDb();
-    await sync({ answers: { w: { text: "new" } } });
-    const c = db.writes().find((x) => "answers" in (x.args[0] as object))!;
-    expect(c.args[0]).toEqual({ answers: { w: { text: "new" }, w2: { text: "kept" } } });
-    expect(c.filters).toContainEqual(["is", "submitted_at", null]);
+    await sync({ answers: { w: { text: "" } } });
+    expect(db.writes().filter((c) => c.op === "rpc").map((c) => [c.table, c.args[0]]))
+      .toEqual([["exam_sitting_save", { p_candidate: "c1", p_answers: { w: { text: "" } } }]]);
+    expect(db.patches().join()).not.toContain("answers");
+  });
+
+  it("makes the page that claims the active one, and says what seq to go on from", async () => {
+    const db = fakeDb({ candidate: { active_page: "page-aaaa", user_agent: "UA" }, lastSeq: 7 });
+    const reply = await sync({ page: "page-bbbb", claim: true });
+    expect(reply).toMatchObject({ ok: true, lastSeq: 7 });
+    expect(reply).not.toHaveProperty("superseded");
+    expect(db.writes().map((c) => c.args[0])).toEqual([{ last_seen_at: NOW.toISOString(), active_page: "page-bbbb" }]);
+  });
+
+  it("writes nothing from a page that is not the active one, and tells it so", async () => {
+    const db = fakeDb({ candidate: { active_page: "page-bbbb", user_agent: "UA" } });
+    expect(await sync({ page: "page-aaaa", answers: { w: { text: "stale" } }, events: [typed], handIn: true }))
+      .toMatchObject({ ok: true, candidate: "sitting", superseded: true });
+    expect(db.writes().map((c) => c.args[0])).toEqual([{ last_seen_at: NOW.toISOString() }]);
   });
 
   it("writes events so that a repeat is harmless", async () => {
@@ -121,14 +141,14 @@ describe("syncCandidate", () => {
   it("hands in last, after the answers and the record", async () => {
     const db = fakeDb();
     expect(await sync({ answers: { w: { text: "n" } }, events: [typed], handIn: true })).toMatchObject({ candidate: "handed_in" });
-    expect(db.writes().map((c) => (c.op === "upsert" ? "events" : Object.keys(c.args[0] as object)[0])))
+    expect(db.writes().map((c) => (c.op === "upsert" ? "events" : c.op === "rpc" ? "answers" : Object.keys(c.args[0] as object)[0])))
       .toEqual(["last_seen_at", "answers", "events", "submitted_at"]);
   });
 
   it("does not hand in when the record could not be saved", async () => {
     const db = fakeDb({ fail: ["exam_sitting_events upsert 0"] });
     expect(await sync({ answers: { w: { text: "n" } }, events: [typed], handIn: true })).toMatchObject({ ok: false });
-    expect(db.patches()).toContain("answers");
+    expect(db.writes().map((c) => c.op)).toContain("rpc");
     expect(db.patches()).not.toContain("submitted_at");
   });
 

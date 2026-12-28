@@ -200,7 +200,7 @@ describe("students", () => {
 });
 
 describe("pulseSitting", () => {
-  it("reads past the 1,000 row cap, then only what is new, and counts flags as the review does", async () => {
+  it("reads past the 1,000 row cap, then only what is new, and does not count an answer ahead of its record", async () => {
     const PASTE = "x".repeat(25);
     const row = (seq: number, type: string, data: object) => ({ seq, item_id: Q, type, data, client_at: "2026-12-28T17:00:00Z" });
     const log = Array.from({ length: 1200 }, (_, i) => row(i + 1, "focus", {}));
@@ -208,14 +208,14 @@ describe("pulseSitting", () => {
     const calls = as(TEACHER, (c) => {
       if (c.table === "exam_sittings") return { data: { id: SITTING, title: "T", opens_at: "2026-12-28T17:00:00Z", closed_at: null, paper_id: PAPER } };
       if (c.table === "exam_sitting_candidates") {
-        return { data: [{ id: STUDENT, name: "Ali", token: "t", started_at: "2026-12-28T17:00:00Z", submitted_at: null, last_seen_at: null, answers: { [Q]: { text: "" } } }] };
+        return { data: [{ id: STUDENT, name: "Ali", token: "t", started_at: "2026-12-28T17:00:00Z", submitted_at: null, last_seen_at: null, answers: { [Q]: { text: "ahead of its record" } } }] };
       }
       const after = c.filters.find((f) => f[0] === "gt")![2] as number;
       const [, from, to] = c.filters.find((f) => f[0] === "range") as [string, number, number];
       return { data: log.filter((e) => e.seq > after).slice(from, to + 1) };
     });
     const first = await pulseSitting(SITTING);
-    expect(first).toMatchObject({ ok: true, live: { state: "open", now: NOW.getTime(), candidates: [{ state: "sitting", answered: 0, flagCount: 1 }] } });
+    expect(first).toMatchObject({ ok: true, live: { state: "open", now: NOW.getTime(), candidates: [{ state: "sitting", answered: 1, flagCount: 1 }] } });
     expect(calls.filter((c) => c.table === "exam_sitting_events")).toHaveLength(2);
 
     calls.length = 0;

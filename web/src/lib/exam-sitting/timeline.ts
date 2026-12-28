@@ -5,13 +5,13 @@ import type { SitEvent, SitEventType } from "./types";
 
 export type Moment = { t: number; text: string };
 
-const RETURNS: ReadonlySet<SitEventType> = new Set(["visible", "winfocus", "start", "resume", "handin"]);
+const RETURNS: ReadonlySet<SitEventType> = new Set(["visible", "winfocus", "start", "handin"]);
 
 export function pageTimeline(events: SitEvent[]): Moment[] {
   const log = [...events].sort((a, b) => a.seq - b.seq).filter((e, i, all) => i === 0 || e.seq !== all[i - 1].seq);
   const returns = new Set(log.filter((e) => RETURNS.has(e.type)).map((e) => e.t));
   const away = awayPeriods(log).flatMap((p): Moment[] => {
-    // A period with no return runs to the last event of any kind.
+    // A period with no return runs to the last event of any kind, or the last before a reload.
     if (!returns.has(p.to)) return [{ t: p.from, text: "Left the page. The record does not show them coming back." }];
     return [
       { t: p.from, text: "Left the page" },
@@ -24,6 +24,6 @@ export function pageTimeline(events: SitEvent[]): Moment[] {
     if (e.type === "handin") return [{ t: e.t, text: "Handed in" }];
     return [];
   });
-  // Stable, so coming back is listed before the reload or hand-in that showed it.
+  // Stable, so coming back is listed before the hand-in that showed it.
   return [...away, ...marks].sort((a, b) => a.t - b.t);
 }

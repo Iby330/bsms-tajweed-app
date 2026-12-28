@@ -3,7 +3,7 @@
  * answers are now, and getting both to the server. No React and no DOM, so the
  * rules here are tested on their own.
  *
- * Three promises it keeps:
+ * Four promises it keeps:
  *
  *  1. Applying an item's `edit` events in order gives the text in its box.
  *  2. Nothing is let go of until the server says `ok` while the exam is open.
@@ -11,6 +11,10 @@
  *  3. Calls do not overlap, so an old answer cannot land on top of a newer
  *     one. The exception is a page being hidden, which cannot wait: see
  *     `flushKeepalive`.
+ *  4. One page writes at a time. Each recorder names its page and claims the
+ *     exam before it sends anything else; the server takes nothing from any
+ *     page but the last to claim. No event is numbered until the claim is
+ *     through, so no two pages give one number to different events.
  */
 import { applyEdit, diffEdit } from "@/lib/exam-sitting/events";
 import { LIMITS, type Answer, type Answers, type SitEvent, type SitEventType } from "@/lib/exam-sitting/types";
@@ -37,6 +41,8 @@ export type RecorderStatus = {
   save: "saved" | "saving" | "failed";
   /** The exam is no longer this student's to write in: closed, handed in, or gone. */
   left: boolean;
+  /** Another page has the exam. Nothing here is recorded or sent any more. */
+  superseded: boolean;
 };
 
 type Batch = { answers: Map<string, { answer: Answer; version: number }>; events: SitEvent[]; more: boolean };
@@ -47,7 +53,10 @@ const encoder = new TextEncoder();
 const bytes = (v: unknown) => encoder.encode(JSON.stringify(v)).length + 1;
 
 const mirrorKey = (candidateId: string) => `bsms-sit:${candidateId}`;
+/** The highest seq used here: at or past the server's means nobody has written from elsewhere since. */
 const seqKey = (candidateId: string) => `bsms-sit:${candidateId}:seq`;
+/** Which page of this browser keeps the copy. Tabs share the storage, and an old one must leave it alone. */
+const ownerKey = (candidateId: string) => `bsms-sit:${candidateId}:page`;
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 
@@ -80,6 +89,12 @@ export function browserStore(): Store | null {
   }
 }
 
+/** A page load's name for itself. `randomUUID` is missing on older phones. */
+export function newPageId(): string {
+  if (typeof crypto.randomUUID === "function") return crypto.randomUUID();
+  return Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
 let startedHere: string | null = null;
 /** Start was pressed in this page load, so the exam opening next is not a reload. */
 export function markStarted(candidateId: string) {
@@ -100,6 +115,7 @@ export function createRecorder({
   answers: saved,
   send,
   store,
+  page = newPageId(),
 }: {
   candidateId: string;
   /** The highest seq the server holds. */
@@ -108,21 +124,39 @@ export function createRecorder({
   answers: Answers;
   send: Send;
   store: Store | null;
+  page?: string;
 }) {
-  const left = readMirror(store, candidateId);
+  function read(key: string): string | null {
+    try {
+      return store?.getItem(key) ?? null;
+    } catch {
+      return null;
+    }
+  }
+  /**
+   * What this browser left unsent, unless the server holds events this browser
+   * never numbered. Then another device has gone on with the exam since, and
+   * the copy here is older than the answers the page was drawn with.
+   */
+  const mark = Number(read(seqKey(candidateId))) || 0;
+  const left = mark >= lastSeq ? readMirror(store, candidateId) : { events: [], answers: {} };
   /** The answers to open with: anything unsent from before beats the server's copy. */
   const initial: Answers = { ...saved, ...left.answers };
 
+  /** Those with seq 0 are waiting for the claim to be given a number. */
   let pending: SitEvent[] = left.events;
   let version = 0;
   const dirty = new Map(Object.entries(left.answers).map(([id, answer]) => [id, { answer, version }]));
   /** Each box's text as the record has it. */
   const texts = new Map<string, string>();
   for (const [id, a] of Object.entries(initial)) if ("text" in a) texts.set(id, a.text);
-  let seq = Math.max(lastSeq, 0, ...pending.map((e) => e.seq));
+  let seq = Math.max(lastSeq, mark, ...pending.map((e) => e.seq));
 
   let running = false;
+  let claimed = false;
   let handingIn = false;
+  /** A hand-in went out and no reply came, so it may have been taken. */
+  let handInUnsure = false;
   let failures = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let due = Infinity;
@@ -131,22 +165,25 @@ export function createRecorder({
   /** The seq a keepalive call still out was sent at: hidden and pagehide come together, and one call does. */
   let keptAt: number | null = null;
 
-  let status: RecorderStatus = { save: dirty.size > 0 ? "saving" : "saved", left: false };
+  let status: RecorderStatus = { save: dirty.size > 0 ? "saving" : "saved", left: false, superseded: false };
+  const over = () => status.left || status.superseded;
   const listeners = new Set<() => void>();
   function report(change: Partial<RecorderStatus> = {}) {
     const save = failures > 0 && dirty.size > 0 ? "failed" : dirty.size > 0 || handingIn ? "saving" : "saved";
     const next = { ...status, save, ...change } as RecorderStatus;
-    if (next.save === status.save && next.left === status.left) return;
+    if (next.save === status.save && next.left === status.left && next.superseded === status.superseded) return;
     status = next;
     for (const l of listeners) l();
   }
 
   // ── the copy on this device ──────────────────────────────────────────────
 
+  const keepsCopy = () => [null, page].includes(read(ownerKey(candidateId)));
+
   function mirror() {
     clearTimeout(mirrorTimer);
     mirrorTimer = undefined;
-    if (!store) return;
+    if (!store || !keepsCopy()) return;
     const answers = Object.fromEntries([...dirty].map(([id, d]) => [id, d.answer]));
     try {
       if (pending.length === 0 && dirty.size === 0) store.removeItem(mirrorKey(candidateId));
@@ -165,19 +202,23 @@ export function createRecorder({
     pending = [];
     dirty.clear();
     mirror();
+    if (!keepsCopy()) return;
     try {
       store?.removeItem(seqKey(candidateId));
+      store?.removeItem(ownerKey(candidateId));
     } catch { /* Nothing to forget. */ }
   }
 
-  /** The next seq, past any that another tab of this browser has used. */
-  function nextSeq(): number {
+  function saveMark() {
+    if (!keepsCopy()) return;
     try {
-      seq = Math.max(seq, Number(store?.getItem(seqKey(candidateId))) || 0) + 1;
       store?.setItem(seqKey(candidateId), String(seq));
-    } catch {
-      seq = Math.max(seq, pending.at(-1)?.seq ?? 0) + 1;
-    }
+    } catch { /* Full. The count goes on in memory. */ }
+  }
+  /** Only once claimed: until then the server may hold numbers this page has not heard of. */
+  function nextSeq(): number {
+    seq++;
+    saveMark();
     return seq;
   }
 
@@ -185,7 +226,7 @@ export function createRecorder({
 
   /** Send within `ms`; an earlier time already set stands. */
   function arm(ms: number, force = false) {
-    if (!running || status.left || handingIn || (failures > 0 && !force)) return;
+    if (!running || over() || handingIn || (failures > 0 && !force)) return;
     const at = Date.now() + ms;
     if (timer !== undefined && at >= due) return;
     disarm();
@@ -237,13 +278,15 @@ export function createRecorder({
   }
 
   /** One call, start to finish. True when the server took it and the exam goes on, or it was the hand-in. */
-  async function exchange(batch: Batch, opts: { keepalive?: boolean; handIn?: SitEvent } = {}): Promise<boolean> {
+  async function exchange(batch: Batch, opts: { keepalive?: boolean; handIn?: SitEvent; claim?: boolean } = {}): Promise<boolean> {
     const call: Call = { overlapped: live.size > 0, done: Promise.resolve() };
     for (const other of live) other.overlapped = true;
     live.add(call);
 
     const events = opts.handIn ? [...batch.events, opts.handIn] : batch.events;
     const body = {
+      page,
+      ...(opts.claim ? { claim: true } : null),
       ...(batch.answers.size > 0 ? { answers: Object.fromEntries([...batch.answers].map(([id, d]) => [id, d.answer])) } : null),
       ...(events.length > 0 ? { events } : null),
       ...(opts.handIn ? { handIn: true } : null),
@@ -265,23 +308,49 @@ export function createRecorder({
     clearTimeout(giveUp);
     live.delete(call);
 
-    if (status.left) return false;
+    if (over()) return false;
     if (reply === "gone") return leave();
     if (!reply?.ok) {
+      if (opts.handIn) handInUnsure = true;
       failures++;
       report();
       return false;
     }
     failures = 0;
-    seq = Math.max(seq, reply.lastSeq);
-    if (reply.candidate === "handed_in") {
+    if (reply.superseded) {
+      // The page that has the exam started from the server's answers. Anything
+      // still here is older than what is being written there.
       forget();
+      return reply.candidate === "handed_in" ? leave() : supersede();
+    }
+    if (reply.candidate === "handed_in") {
+      // The server takes no answers once it is handed in. If that happened in
+      // an earlier call, what was written since stays on this device, to be
+      // sent if the teacher lets the student back in.
+      const late = !opts.handIn || handInUnsure;
+      if (!late || (dirty.size === 0 && pending.length === 0)) forget();
       leave();
       return true;
     }
     // Closed or locked: the server kept none of this call. It stays on this
     // device, so it is sent if the teacher opens the exam again.
     if (reply.state !== "open" || reply.candidate !== "sitting") return leave();
+
+    if (opts.claim) {
+      // Something was written after the server drew this page, so the answers
+      // on it are already old. Loading it again gets the new ones.
+      if (reply.lastSeq > seq) {
+        forget();
+        return supersede();
+      }
+      claimed = true;
+      pending = pending.map((e) => (e.seq === 0 ? { ...e, seq: nextSeq() } : e));
+      mirror();
+      report();
+      return true;
+    }
+    seq = Math.max(seq, reply.lastSeq);
+    handInUnsure = false; // still sitting, so it was not taken
 
     // The server may have thrown away an event it could not read. It will not
     // want it next time either, so what was sent is done with.
@@ -304,17 +373,29 @@ export function createRecorder({
     return false;
   }
 
-  async function run() {
-    if (!running || status.left || handingIn || live.size > 0) return;
+  function supersede(): false {
     disarm();
+    report({ superseded: true });
+    return false;
+  }
+
+  const claim = () => exchange({ answers: new Map(), events: [], more: false }, { claim: true });
+
+  async function run() {
+    if (!running || over() || handingIn || live.size > 0) return;
+    disarm();
+    if (!claimed) {
+      await claim();
+      return armNext();
+    }
     const batch = take(BODY_BYTES, LIMITS.eventsPerSync);
     const ok = await exchange(batch);
     armNext(ok && batch.more);
   }
 
   function record(type: SitEventType, item: string | null = null, data: Record<string, unknown> = {}) {
-    if (status.left) return;
-    pending.push({ seq: nextSeq(), t: Date.now(), item, type, data });
+    if (over()) return;
+    pending.push({ seq: claimed ? nextSeq() : 0, t: Date.now(), item, type, data });
     mirrorSoon();
     arm(TIMING.eventMs);
   }
@@ -329,12 +410,17 @@ export function createRecorder({
   return {
     initial,
 
-    /** Begin sending. The page was reloaded, unless Start was pressed in it. */
+    /** Claim the exam and begin sending. The page was reloaded, unless Start was pressed in it. */
     start() {
       if (running) return;
       running = true;
+      try {
+        store?.setItem(ownerKey(candidateId), page);
+      } catch { /* Full: the copy is as good as it can be. */ }
+      saveMark();
+      mirror();
       if (!wasStartedHere(candidateId)) record("resume");
-      armNext();
+      void run();
     },
     stop() {
       running = false;
@@ -357,7 +443,7 @@ export function createRecorder({
      * `input` event the difference is recorded then.
      */
     edit(item: string, next: string, inputType: string) {
-      if (status.left) return;
+      if (over()) return;
       const prev = texts.get(item) ?? "";
       if (prev === next) return;
       const d = diffEdit(prev, next);
@@ -371,7 +457,7 @@ export function createRecorder({
     },
 
     choose(item: string, choices: number[]) {
-      if (status.left) return;
+      if (over()) return;
       record("choice", item, { choices });
       change(item, { choices });
     },
@@ -384,11 +470,12 @@ export function createRecorder({
     /**
      * The page is being hidden or closed. This goes even if another call is
      * out, because that one may be cut off with the page. Whatever does not
-     * fit, or does not arrive, is in localStorage.
+     * fit, or does not arrive, is in localStorage, and so is all of it when
+     * the claim is not through.
      */
     flushKeepalive() {
       mirror();
-      if (!running || status.left || handingIn || keptAt === seq) return;
+      if (!running || !claimed || over() || handingIn || keptAt === seq) return;
       const batch = take(KEEPALIVE_BYTES, LIMITS.eventsPerSync);
       if (batch.answers.size === 0 && batch.events.length === 0) return;
       keptAt = seq;
@@ -400,16 +487,18 @@ export function createRecorder({
 
     /** Send everything, then hand in. False when it did not go through; nothing is lost and it can be tried again. */
     async handIn(): Promise<boolean> {
-      if (status.left || handingIn) return false;
+      if (over() || handingIn) return false;
       handingIn = true;
       disarm();
       report();
       let done = false;
       try {
         while (live.size > 0) await Promise.all([...live].map((c) => c.done.then(() => undefined)));
+        if (!claimed && (over() || !(await claim()))) return false;
         let batch = take(BODY_BYTES, LIMITS.eventsPerSync - 1);
         while (batch.more) {
           if (!(await exchange(batch))) return false;
+          if (over()) return (done = status.left); // an earlier hand-in had been taken after all
           batch = take(BODY_BYTES, LIMITS.eventsPerSync - 1);
         }
         // Not put in the queue: if this call fails the student goes on
@@ -419,7 +508,7 @@ export function createRecorder({
         return done;
       } finally {
         handingIn = false;
-        if (!done && !status.left) {
+        if (!done && !over()) {
           report();
           armNext();
         }

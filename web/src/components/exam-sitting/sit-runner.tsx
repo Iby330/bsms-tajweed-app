@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { snippetKey, type SnippetWord } from "@/lib/exam-builder/quran-lines";
 import type { Answers, StudentPaper } from "@/lib/exam-sitting/types";
-import { syncWith } from "./sit-api";
+import { reloadPage, syncWith } from "./sit-api";
 import { SitQuestion } from "./sit-question";
 import { browserStore, createRecorder, type RecorderStatus } from "./sit-recorder";
 import { isAnswered, sectionHeading, unansweredWords } from "./sit-text";
@@ -41,7 +41,7 @@ export function SitRunner(props: SitRunnerProps) {
   return <Exam key={live ? "live" : "still"} live={live} {...props} />;
 }
 
-const STILL: RecorderStatus = { save: "saved", left: false };
+const STILL: RecorderStatus = { save: "saved", left: false, superseded: false };
 const SAVE_WORDS = { saved: "Saved", saving: "Saving", failed: "Not saved, trying again" } as const;
 
 function Exam({ live, token, candidateId, name, paper, answers, lastSeq, words, imageUrls }: SitRunnerProps & { live: boolean }) {
@@ -110,6 +110,8 @@ function Exam({ live, token, candidateId, name, paper, answers, lastSeq, words, 
     return () => clearInterval(id);
   }, [left, router]);
 
+  if (status.superseded) return <OpenElsewhere />;
+
   const total = paper.items.length;
   const notes = paper.notes.map((n) => n.trim()).filter(Boolean);
 
@@ -165,6 +167,21 @@ function Exam({ live, token, candidateId, name, paper, answers, lastSeq, words, 
         ))}
       </article>
     </>
+  );
+}
+
+/**
+ * In place of the exam, so nothing more can be written here. Carrying on is a
+ * reload: that claims the exam again and draws the answers the server has now.
+ */
+function OpenElsewhere() {
+  return (
+    <div role="alert" className="flex min-h-[70svh] flex-col items-center justify-center gap-5 text-center">
+      <p className="max-w-md text-lg">
+        This exam is open somewhere else. Carry on there, or press the button to carry on here instead.
+      </p>
+      <Button size="lg" className="h-11 px-8 text-base" onClick={reloadPage}>Carry on here</Button>
+    </div>
   );
 }
 

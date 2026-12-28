@@ -1162,6 +1162,7 @@ export type Database = {
       }
       exam_sitting_candidates: {
         Row: {
+          active_page: string | null
           answers: Json
           created_at: string
           id: string
@@ -1174,6 +1175,7 @@ export type Database = {
           user_agent: string | null
         }
         Insert: {
+          active_page?: string | null
           answers?: Json
           created_at?: string
           id?: string
@@ -1186,6 +1188,7 @@ export type Database = {
           user_agent?: string | null
         }
         Update: {
+          active_page?: string | null
           answers?: Json
           created_at?: string
           id?: string
@@ -3017,6 +3020,10 @@ export type Database = {
       exam_paper_set_final: {
         Args: { p_final: boolean; p_paper: string }
         Returns: string
+      }
+      exam_sitting_save: {
+        Args: { p_answers: Json; p_candidate: string }
+        Returns: undefined
       }
       get_homework_for_student: { Args: { hw_id: string }; Returns: Json }
       homework_due_for: {

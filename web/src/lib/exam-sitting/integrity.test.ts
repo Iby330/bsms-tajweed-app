@@ -131,8 +131,8 @@ describe("awayPeriods", () => {
     expect(awayPeriods([])).toEqual([]);
   });
 
-  it("ends at a reload, which sends no return of its own", () => {
-    const l = log().at(100).add("hidden").at(2100).add("resume").at(90_000).set("q", "a");
+  it("ends at the last thing recorded before a reload, not at the reload", () => {
+    const l = log().at(100).add("winblur").at(2100).add("hidden").at(900_000).add("resume").at(990_000).set("q", "a");
     expect(awayPeriods(l.events)).toEqual([{ from: 100, to: 2100, ms: 2000 }]);
   });
 
@@ -196,6 +196,13 @@ describe("summariseCandidate", () => {
       { kind: "away", item: null, t: 100_000, detail: "Away from the page for 1 hour 2 minutes." },
     ]);
     expect(s).toMatchObject({ awayCount: 3, longestAwayMs: 3_725_000, awayMs: 3_796_000 });
+  });
+
+  it("does not flag the time the exam was closed, or the page shut, as time away", () => {
+    const l = log().at(0).add("start").at(1000).add("hidden").at(3_600_000).add("resume").at(3_601_000).set("q", "a");
+    const s = summariseCandidate(l.events, { q: { text: "a" } }, ["q"]);
+    expect(s.flags).toEqual([]);
+    expect(s).toMatchObject({ awayCount: 1, awayMs: 0 });
   });
 
   it("tells a mismatch from an answer with no record, last in the list", () => {

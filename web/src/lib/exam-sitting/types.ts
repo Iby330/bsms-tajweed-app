@@ -91,7 +91,7 @@ export type StudentPaper = {
   items: StudentItem[];
 };
 
-// ── rows (migration 0171) ──────────────────────────────────────────────────
+// ── rows (migrations 0171, 0172) ──────────────────────────────────────────────────
 
 export type SittingRow = {
   id: string;
@@ -114,6 +114,8 @@ export type CandidateRow = {
   submitted_at: string | null;
   last_seen_at: string | null;
   answers: Answers;
+  /** The page load that may write. Null until one has claimed the exam. */
+  active_page: string | null;
   user_agent: string | null;
   created_at: string;
 };
@@ -132,6 +134,10 @@ export type EventRow = {
 // ── the sync endpoint ──────────────────────────────────────────────────────
 
 export type SyncRequest = {
+  /** This page load's own id. Only the active page's answers and events are taken. */
+  page?: string;
+  /** Make `page` the active one. The first call of every page load. */
+  claim?: boolean;
   start?: boolean;
   answers?: Answers;
   events?: SitEvent[];
@@ -147,6 +153,8 @@ export type SyncResponse =
       lastSeq: number;
       now: number;
       opensAt: string | null;
+      /** Another page load has the exam now, and nothing in this call was kept. */
+      superseded?: true;
     }
   | { ok: false; error: string };
 

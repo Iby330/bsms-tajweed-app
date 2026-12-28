@@ -1,7 +1,7 @@
 import "server-only";
 import { supabaseServer } from "@/lib/supabase/server";
 import { isUuid } from "@/lib/exam-builder/validate";
-import { answeredCount, flagCount, heldUpTo, type LiveSitting } from "./live";
+import { answeredCount, flagCount, heldUpTo, isWriting, type LiveSitting } from "./live";
 import { parseAnswers, parseSnapshot, toSitEvents } from "./rows";
 import { candidateState, sittingState } from "./state";
 import type { CandidateRow, SitEvent, SittingRow, SittingState } from "./types";
@@ -112,24 +112,26 @@ export async function loadLive(id: string): Promise<LiveSitting | null> {
   if (people.error) throw new Error(`Couldn't load the students: ${people.error.message}`);
   if (!sitting.data) return null;
 
+  const now = new Date();
+  const state = sittingState(sitting.data, now);
   const candidates = await Promise.all(
     (people.data ?? []).map(async (c) => {
       const answers = parseAnswers(c.answers);
+      const who = candidateState(c);
       return {
         id: c.id,
         name: c.name,
         token: c.token,
-        state: candidateState(c),
+        state: who,
         started_at: c.started_at,
         submitted_at: c.submitted_at,
         last_seen_at: c.last_seen_at,
         answered: answeredCount(answers),
-        flagCount: c.started_at ? flagCount(await eventsSoFar(db, c.id), answers) : 0,
+        flagCount: c.started_at ? flagCount(await eventsSoFar(db, c.id), answers, isWriting(state, who)) : 0,
       };
     }),
   );
-  const now = new Date();
-  return { ...sitting.data, state: sittingState(sitting.data, now), now: now.getTime(), candidates };
+  return { ...sitting.data, state, now: now.getTime(), candidates };
 }
 
 export type CandidateReview = { sitting: SittingRow; candidate: CandidateRow; events: SitEvent[] };

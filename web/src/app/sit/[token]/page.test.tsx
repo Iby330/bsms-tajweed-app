@@ -7,11 +7,12 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ refresh: vi.fn() }),
 }));
 vi.mock("@/lib/exam-sitting/public", () => ({
-  candidateByToken: vi.fn(), lastSeqOf: async () => 3, signSittingImages: async () => ({}),
+  candidateByToken: vi.fn(), lastSeqOf: async () => 3, signSittingImages: vi.fn(async () => ({})),
 }));
-vi.mock("@/lib/exam-builder/quran", () => ({ loadQuranSnippets: async () => ({}) }));
+vi.mock("@/lib/exam-builder/quran", () => ({ loadQuranSnippets: vi.fn(async () => ({})) }));
 
-import { candidateByToken } from "@/lib/exam-sitting/public";
+import { loadQuranSnippets } from "@/lib/exam-builder/quran";
+import { candidateByToken, signSittingImages } from "@/lib/exam-sitting/public";
 import SitPage from "./page";
 
 const TOKEN = "t".repeat(43);
@@ -21,7 +22,7 @@ const FUTURE = "2099-01-01T10:00:00Z";
 function given(sitting: object, candidate: object) {
   vi.mocked(candidateByToken).mockResolvedValue({
     sitting: {
-      id: "s", title: "End of Term", opens_at: null, closed_at: null, created_by: "TEACHER-ID", ...sitting,
+      id: "s", title: "PRIVATE-NAME", opens_at: null, closed_at: null, created_by: "TEACHER-ID", ...sitting,
       snapshot: {
         paper: { title: "End of Term", date_label: "", duration_label: "", notes: ["Take your time."], code: "", season: "" },
         sections: [{ id: "a", title: "SECTION-TITLE", kind: "questions", position: 1, practical: null }],
@@ -63,7 +64,8 @@ describe("/sit/[token]", () => {
     const { sent, text } = await open();
     expect(text).toContain(says);
     expect(text).toContain("You are sitting this exam as Amina");
-    for (const secret of ["QUESTION-TEXT", "OPTION-TEXT", "SECTION-TITLE", "SECRET", "TEACHER-ID", "snapshot"]) {
+    expect(text).toContain("End of Term");
+    for (const secret of ["PRIVATE-NAME", "QUESTION-TEXT", "OPTION-TEXT", "SECTION-TITLE", "SECRET", "TEACHER-ID", "snapshot"]) {
       expect(sent).not.toContain(secret);
     }
   });
@@ -77,6 +79,16 @@ describe("/sit/[token]", () => {
     given({ opens_at: PAST }, { started_at: PAST });
     const { sent, text } = await open();
     expect(text).toContain("QUESTION-TEXT");
-    for (const secret of ["SECRET", "correct", "TEACHER-ID", "snapshot"]) expect(sent).not.toContain(secret);
+    for (const secret of ["PRIVATE-NAME", "SECRET", "correct", "TEACHER-ID", "snapshot"]) expect(sent).not.toContain(secret);
+  });
+
+  it("still opens the exam when the ayahs or the pictures cannot be loaded", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.mocked(loadQuranSnippets).mockRejectedValueOnce(new Error("down"));
+    vi.mocked(signSittingImages).mockRejectedValueOnce(new Error("down"));
+    given({ opens_at: PAST }, { started_at: PAST });
+    expect((await open()).text).toContain("QUESTION-TEXT");
+    expect(log).toHaveBeenCalledTimes(2);
+    log.mockRestore();
   });
 });

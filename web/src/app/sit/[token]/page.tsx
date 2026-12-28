@@ -8,6 +8,7 @@ import { SitRunner } from "@/components/exam-sitting/sit-runner";
 import { SitStart } from "@/components/exam-sitting/sit-start";
 import { screenFor } from "@/components/exam-sitting/sit-text";
 import { loadQuranSnippets } from "@/lib/exam-builder/quran";
+import type { SnippetWord } from "@/lib/exam-builder/quran-lines";
 import { candidateByToken, lastSeqOf, signSittingImages } from "@/lib/exam-sitting/public";
 import { imagePaths, quranRefs, studentPaper } from "@/lib/exam-sitting/snapshot";
 import { candidateState, sittingState } from "@/lib/exam-sitting/state";
@@ -41,7 +42,9 @@ export default async function SitPage({ params }: { params: Promise<{ token: str
   const now = at.getTime();
   const state = sittingState(sitting, at);
   const who = candidateState(candidate);
-  const { title, opens_at: opensAt } = sitting;
+  const { opens_at: opensAt } = sitting;
+  // The printed title. `sitting.title` may be the teacher's private name for the paper.
+  const title = sitting.snapshot.paper.title.trim() || "Exam paper";
   const { id: candidateId, name } = candidate;
 
   switch (screenFor(state, who)) {
@@ -70,8 +73,9 @@ export default async function SitPage({ params }: { params: Promise<{ token: str
       const paper = studentPaper(sitting.snapshot);
       const [lastSeq, words, imageUrls] = await Promise.all([
         lastSeqOf(candidateId),
-        loadQuranSnippets(quranRefs(paper)),
-        signSittingImages(imagePaths(paper)),
+        // Without these a question shows "Picture missing" or its plain text. Without the page there is no exam.
+        loadQuranSnippets(quranRefs(paper)).catch(without<Record<string, SnippetWord[]>>("ayahs")),
+        signSittingImages(imagePaths(paper)).catch(without<Record<string, string>>("pictures")),
       ]);
       return (
         <Shell>
@@ -86,6 +90,14 @@ export default async function SitPage({ params }: { params: Promise<{ token: str
       );
     }
   }
+}
+
+/** Log it and carry on with none. */
+function without<T extends object>(what: string) {
+  return (e: unknown): T => {
+    console.error("exam sitting page", what, e instanceof Error ? e.message : e);
+    return {} as T;
+  };
 }
 
 /** The mark and nothing else: no menu, and no link that leads out of the exam. */

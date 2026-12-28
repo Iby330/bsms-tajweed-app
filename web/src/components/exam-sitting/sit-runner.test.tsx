@@ -7,6 +7,9 @@ const refresh = vi.fn();
 const router = { refresh };
 vi.mock("next/navigation", () => ({ useRouter: () => router }));
 
+const reloadPage = vi.fn();
+vi.mock("./sit-api", async (real) => ({ ...(await real<typeof import("./sit-api")>()), reloadPage: () => reloadPage() }));
+
 import { SitRunner, type SitRunnerProps } from "./sit-runner";
 
 const item = (id: string, over: Partial<StudentItem>): StudentItem => ({
@@ -30,14 +33,17 @@ const props: SitRunnerProps = { token: "t", candidateId: "c", name: "Amina", pap
 
 let bodies: SyncRequest[];
 let candidate: string;
+let superseded: boolean;
 beforeEach(() => {
   localStorage.clear();
   bodies = [];
   candidate = "sitting";
+  superseded = false;
   refresh.mockClear();
   vi.stubGlobal("fetch", vi.fn(async (_url: string, init: RequestInit) => {
     const body = JSON.parse(String(init.body)) as SyncRequest;
     bodies.push(body);
+    if (superseded && !body.claim) return Response.json({ ok: true, state: "open", candidate, lastSeq: 0, now: 0, opensAt: null, superseded: true });
     if (body.handIn) candidate = "handed_in";
     return Response.json({ ok: true, state: "open", candidate, lastSeq: 0, now: 0, opensAt: null });
   }));
@@ -116,9 +122,30 @@ describe("SitRunner", () => {
   });
 
   it("opens with an answer that never reached the server", () => {
+    localStorage.setItem("bsms-sit:c:seq", "1");
     localStorage.setItem("bsms-sit:c", JSON.stringify({ events: [], answers: { w: { text: "unsent" }, one: { choices: [0] } } }));
     render(<SitRunner {...props} answers={{ w: { text: "older" } }} />);
     expect(box().value).toBe("unsent");
     expect((screen.getByRole("radio", { name: "Ikhfa" }) as HTMLInputElement).checked).toBe(true);
+  });
+
+  it("claims the exam as it opens, with an id of its own", async () => {
+    render(<SitRunner {...props} />);
+    await waitFor(() => expect(bodies).toHaveLength(1));
+    expect(bodies[0]).toEqual({ claim: true, page: expect.stringMatching(/^[\w-]{8,64}$/) });
+  });
+
+  it("stops and says so when the exam is open somewhere else", async () => {
+    superseded = true;
+    render(<SitRunner {...props} />);
+    fireEvent.input(box(), { target: { value: "abc" }, inputType: "insertText" });
+    await waitFor(() => expect(bodies).toHaveLength(1));
+    fireEvent(window, new Event("pagehide"));
+    await screen.findByText("This exam is open somewhere else. Carry on there, or press the button to carry on here instead.");
+    expect(screen.queryByRole("textbox")).toBeNull();
+    expect(screen.queryAllByRole("radio")).toHaveLength(0);
+    expect(refresh).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Carry on here" }));
+    expect(reloadPage).toHaveBeenCalledTimes(1);
   });
 });

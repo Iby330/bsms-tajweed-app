@@ -61,6 +61,24 @@ Answers save themselves: every change is sent within about 2 s, with retry, and 
 copy is kept in `localStorage` so a reload or a dropped connection loses nothing.
 After a reload the saved answers come back from the server.
 
+### One active page
+
+A link can be open in two tabs or on two devices, but only one page writes. Each page
+load makes a random page id and its first call claims the exam with it
+(`{ page, claim: true }`), so the newest page load wins. Every later call carries
+`page`, and the server takes no answers, events or hand-in from any page that is not
+`active_page`. It answers `superseded: true`, and that page stops, drops what it had
+not sent, and shows "This exam is open somewhere else" with a button that reloads
+(and so claims) it.
+
+- Events are numbered only once the claim is through, from the higher of the server's
+  `lastSeq` and this browser's own mark, so two pages never share a number.
+- The copy in `localStorage` is used on load only if this browser's mark is at or past
+  the `lastSeq` the page was drawn with. Otherwise another device has written since,
+  and the server's answers are used. Only the newest tab of a browser keeps the copy.
+- Work typed after a hand-in whose reply was lost stays on the device, and is sent if
+  the teacher lets the student back in.
+
 ### Honesty
 
 The Start screen says, in plain words, that the page records everything typed,
@@ -99,6 +117,9 @@ From a candidate's events and saved answers, per item:
 - `replayText`: the text rebuilt from the edits
 - `matchesRecord`: `replayText === saved answer`
 
+A period away that ends in a page reload is counted only up to the last event before the
+reload, because the record cannot say what happened in the gap.
+
 Per candidate: number of times away (`hidden` or `winblur`), total and longest time
 away, and a list of **flags**, each with a plain sentence:
 
@@ -119,7 +140,8 @@ Flags are evidence for a person to weigh, never a verdict. The copy says so.
 - `/teacher/exam-builder/online/[sittingId]`: the state with its controls; the
   opening time editor; the candidates (add by name, copy link, remove while they
   have not started, let back in); each candidate's state, last seen, and flag count,
-  refreshed every 10 s. "Update from the paper" re-copies the paper, offered only
+  refreshed every 10 s. While a student is still writing, the count leaves out the two
+  flags that compare an answer with its record, as the two are saved separately. "Update from the paper" re-copies the paper, offered only
   while no candidate has started. Delete sitting, with a confirm.
 - `/teacher/exam-builder/online/[sittingId]/[candidateId]`: the review. Summary and
   flags at the top. Then each question: the prompt, the student's answer, the mark
@@ -130,7 +152,7 @@ Flags are evidence for a person to weigh, never a verdict. The copy says so.
 
 Marks are not entered here. The end-of-term mark screen already exists.
 
-## Data (migration `0171_exam_sittings.sql`)
+## Data (migrations `0171_exam_sittings.sql`, `0172_exam_sitting_active_page.sql`)
 
 ```
 exam_sittings
@@ -150,6 +172,7 @@ exam_sitting_candidates
   token text not null unique   -- 32 random bytes, base64url
   started_at, submitted_at, last_seen_at timestamptz
   answers jsonb not null default '{}'   -- { [itemId]: { text } | { choices: number[] } }
+  active_page text             -- 0172: the page load that may write
   user_agent text
   created_at timestamptz not null default now()
 
@@ -170,6 +193,8 @@ RLS on all three; `revoke all … from anon`. A sitting is its creator's alone:
 check the same. Candidates: all for the sitting's owner, through a security definer
 `owns_exam_sitting(sitting_id)`. Events: select only, for the owner. Students never
 touch the tables: the public route uses the service role after resolving the token.
+Answers are merged by `exam_sitting_save(p_candidate, p_answers)` (0172, service role
+only) in one statement, so calls that overlap cannot write back an old copy.
 
 ## Code layout
 
@@ -185,7 +210,7 @@ web/src/lib/exam-sitting/
   actions.ts      teacher server actions (Result<T> convention)
   public.ts       server-only: candidateByToken, startCandidate, syncCandidate (supabaseAdmin)
 web/src/app/sit/[token]/page.tsx            server: picks the screen by state
-web/src/app/sit/[token]/sync/route.ts       POST JSON: { start?, answers?, events?, handIn? } -> { state, candidate, lastSeq, now }
+web/src/app/sit/[token]/sync/route.ts       POST JSON: { page?, claim?, start?, answers?, events?, handIn? } -> { state, candidate, lastSeq, now, superseded? }
 web/src/components/exam-sitting/…           sit-* (student) and online-* (teacher) components
 web/src/app/teacher/exam-builder/online/…   the three teacher pages
 ```

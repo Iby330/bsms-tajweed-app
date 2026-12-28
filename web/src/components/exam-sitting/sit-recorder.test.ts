@@ -8,19 +8,28 @@ import { createRecorder, markStarted, readMirror } from "./sit-recorder";
 const ok = (over: Partial<Extract<SyncResponse, { ok: true }>> = {}): SyncResponse =>
   ({ ok: true, state: "open", candidate: "sitting", lastSeq: 0, now: 0, opensAt: null, ...over });
 
-function setup({ answers = {} as Answers, lastSeq = 0, reply = (async () => ok()) as (body: SyncRequest) => Promise<Sent>, fresh = true } = {}) {
+function setup({ answers = {} as Answers, lastSeq = 0, reply = (async () => ok()) as (body: SyncRequest) => Promise<Sent>, claim = (async () => ok({ lastSeq })) as () => Promise<Sent>, fresh = true, page = "page-aaaa" } = {}) {
+  let claims = 0;
   const bodies: SyncRequest[] = [];
   const opts: Parameters<Send>[1][] = [];
+  // The claim that opens every page is answered here, so `bodies` is what came after it.
   const send = vi.fn<Send>((body, o) => {
-    bodies.push(structuredClone(body));
+    const { page: from, ...rest } = structuredClone(body);
+    expect(from).toBe(page);
+    if (body.claim) {
+      expect(rest).toEqual({ claim: true });
+      claims++;
+      return claim();
+    }
+    bodies.push(rest);
     opts.push(o);
     return reply(body);
   });
   if (fresh) markStarted("c");
-  const rec = createRecorder({ candidateId: "c", lastSeq, answers, send, store: localStorage });
+  const rec = createRecorder({ candidateId: "c", lastSeq, answers, send, store: localStorage, page });
   rec.start();
   const events = () => bodies.flatMap((b) => b.events ?? []);
-  return { rec, send, bodies, opts, events };
+  return { rec, send, bodies, opts, events, claims: () => claims };
 }
 const type = (rec: ReturnType<typeof setup>["rec"], text: string, item = "w") => rec.edit(item, text, "insertText");
 const wait = (ms: number) => vi.advanceTimersByTimeAsync(ms);
@@ -184,6 +193,7 @@ describe("sending", () => {
 describe("leaving the page", () => {
   it("sends at once with keepalive, once, and under the browser's limit", async () => {
     const { rec, bodies, opts } = setup({ reply: () => new Promise((r) => setTimeout(() => r(ok()), 100)) });
+    await wait(0);
     rec.edit("w", "م".repeat(20_000), "insertFromPaste");
     rec.edit("w", "م".repeat(19_999), "deleteContentBackward");
     rec.record("hidden");
@@ -232,7 +242,165 @@ describe("leaving the page", () => {
   });
 });
 
+describe("one active page", () => {
+  const offline = async (): Promise<Sent> => { throw new Error("offline"); };
+  const edits = (events: SitEvent[]) => events.filter((e) => e.type === "edit");
+
+  it("claims the exam first, and numbers what was done before the reply from the server's seq", async () => {
+    const s = setup({ lastSeq: 3, claim: () => new Promise((r) => setTimeout(() => r(ok({ lastSeq: 3 })), 3_000)) });
+    type(s.rec, "a");
+    s.rec.flushKeepalive();
+    await wait(2_999);
+    expect(s.bodies).toEqual([]);
+    type(s.rec, "ab");
+    await wait(2_001);
+    type(s.rec, "abc");
+    await wait(2_000);
+    expect(s.claims()).toBe(1);
+    expect(s.events().map((e) => e.seq)).toEqual([4, 5, 6]);
+  });
+
+  it("goes on asking until the claim is answered, and sends nothing until then", async () => {
+    let down = true;
+    const s = setup({ claim: async () => (down ? offline() : ok()) });
+    type(s.rec, "a");
+    await wait(2_000);
+    expect(s.claims()).toBe(2);
+    expect(s.rec.status().save).toBe("failed");
+    expect(await s.rec.handIn()).toBe(false);
+    expect(s.bodies).toEqual([]);
+    down = false;
+    s.rec.retryNow();
+    await wait(2_000);
+    expect(s.events().map((e) => e.seq)).toEqual([1]);
+    expect(s.rec.status().save).toBe("saved");
+  });
+
+  it("claims before handing in when that is the first thing to go through", async () => {
+    const s = setup({ reply: async () => ok({ candidate: "handed_in" }), claim: () => new Promise((r) => setTimeout(() => r(ok()), 500)) });
+    type(s.rec, "a");
+    const done = s.rec.handIn();
+    await wait(500);
+    expect(await done).toBe(true);
+    expect(s.events().map((e) => [e.seq, e.type])).toEqual([[1, "edit"], [2, "handin"]]);
+  });
+
+  it("stops for good when another page has the exam, and leaves nothing to be sent again", async () => {
+    const s = setup({ reply: async () => ok({ superseded: true, lastSeq: 40 }) });
+    type(s.rec, "stale");
+    await wait(2_000);
+    expect(s.rec.status()).toMatchObject({ superseded: true, left: false });
+    type(s.rec, "stale and more");
+    s.rec.choose("m", [1]);
+    s.rec.record("winblur");
+    s.rec.flushKeepalive();
+    s.rec.retryNow();
+    await wait(60_000);
+    expect(await s.rec.handIn()).toBe(false);
+    expect(s.bodies).toHaveLength(1);
+    s.rec.stop();
+    expect(readMirror(localStorage, "c")).toEqual({ events: [], answers: {} });
+  });
+
+  it("moves on to the handed-in screen when the other page has handed in", async () => {
+    const s = setup({ reply: async () => ok({ superseded: true, candidate: "handed_in" }) });
+    type(s.rec, "stale");
+    await wait(2_000);
+    expect(s.rec.status()).toMatchObject({ left: true, superseded: false });
+    expect(readMirror(localStorage, "c").answers).toEqual({});
+  });
+
+  it("an old tab does not touch the copy that a newer tab of this browser keeps", async () => {
+    const old = setup({ reply: async () => ok({ superseded: true }) });
+    await wait(0);
+    const newer = setup({ page: "page-bbbb", reply: offline });
+    await wait(0);
+    type(newer.rec, "newer");
+    await wait(300);
+    type(old.rec, "older");
+    await wait(2_000);
+    expect(old.rec.status().superseded).toBe(true);
+    old.rec.stop();
+    expect(readMirror(localStorage, "c").answers).toEqual({ w: { text: "newer" } });
+  });
+
+  it("uses this device's copy only when nobody else has written since", async () => {
+    const before = setup({ lastSeq: 5, reply: offline });
+    await wait(0);
+    type(before.rec, "here");
+    await wait(300);
+    before.rec.stop();
+    const kept = localStorage.getItem("bsms-sit:c")!;
+
+    const same = setup({ lastSeq: 5, page: "page-bbbb", fresh: false });
+    expect(same.rec.initial).toEqual({ w: { text: "here" } });
+    await wait(2_000);
+    expect(same.events().map((e) => [e.seq, e.type])).toEqual([[6, "edit"], [7, "resume"]]);
+    same.rec.stop();
+
+    // Another device has got to 30 since.
+    localStorage.setItem("bsms-sit:c", kept);
+    const other = setup({ lastSeq: 30, page: "page-cccc", fresh: false, answers: { w: { text: "there" } } });
+    expect(other.rec.initial).toEqual({ w: { text: "there" } });
+    expect(readMirror(localStorage, "c").answers).toEqual({});
+    await wait(10_000);
+    expect(other.bodies.every((b) => !b.answers)).toBe(true);
+    expect(other.events().map((e) => [e.seq, e.type])).toEqual([[31, "resume"]]);
+  });
+
+  it("keeps what was typed before any claim went through, over a reload", async () => {
+    const before = setup({ lastSeq: 1, claim: offline });
+    type(before.rec, "offline");
+    await wait(300);
+    before.rec.stop();
+    const after = setup({ lastSeq: 1, page: "page-bbbb", fresh: false });
+    expect(after.rec.initial).toEqual({ w: { text: "offline" } });
+    await wait(2_000);
+    expect(edits(after.events()).map((e) => e.seq)).toEqual([2]);
+    expect(after.events().map((e) => e.seq)).toEqual([2, 3]);
+  });
+
+  it("gives way when another page wrote between this one being drawn and its claim", async () => {
+    const s = setup({ lastSeq: 5, claim: async () => ok({ lastSeq: 9 }) });
+    type(s.rec, "a");
+    await wait(2_000);
+    expect(s.rec.status().superseded).toBe(true);
+    expect(s.bodies).toEqual([]);
+  });
+});
+
 describe("the end", () => {
+  it("keeps what was typed after a hand-in whose reply was lost, however the news arrives", async () => {
+    for (const how of ["save", "second hand-in"]) {
+      localStorage.clear();
+      let landed = false;
+      const s = setup({
+        reply: async (b) => {
+          if (landed) return ok({ candidate: "handed_in" });
+          if (b.handIn) landed = true;
+          throw new Error("reply lost");
+        },
+      });
+      type(s.rec, "a");
+      const first = s.rec.handIn();
+      await wait(0);
+      expect(await first).toBe(false);
+      type(s.rec, "a and more");
+      if (how === "save") await wait(2_000);
+      else {
+        void s.rec.handIn();
+        await wait(0);
+      }
+      expect(s.rec.status().left).toBe(true);
+      expect(readMirror(localStorage, "c").answers).toEqual({ w: { text: "a and more" } });
+      s.rec.stop();
+
+      const back = setup({ lastSeq: 2, answers: { w: { text: "a" } }, page: "page-bbbb", fresh: false });
+      expect(back.rec.initial).toEqual({ w: { text: "a and more" } });
+      back.rec.stop();
+    }
+  });
+
   it("stops when the exam closes, and keeps what the server did not take", async () => {
     const { rec, bodies } = setup({ reply: async () => ok({ state: "closed" }) });
     type(rec, "a");
@@ -264,6 +432,31 @@ describe("the end", () => {
     expect(localStorage.length).toBe(0);
   });
 
+  it("forgets it all when a hand-in goes through after one that plainly did not", async () => {
+    let down = true;
+    const s = setup({
+      reply: async (b) => {
+        if (down) throw new Error("offline");
+        return ok({ candidate: b.handIn ? "handed_in" : "sitting" });
+      },
+    });
+    type(s.rec, "a");
+    expect(await s.rec.handIn()).toBe(false);
+    down = false;
+    await wait(2_000);
+    type(s.rec, "ab");
+    expect(await s.rec.handIn()).toBe(true);
+    expect(localStorage.length).toBe(0);
+  });
+
+  it("stops at once, keeping everything, when a long hand-in finds the exam already handed in", async () => {
+    const s = setup({ reply: async () => ok({ candidate: "handed_in" }) });
+    for (let i = 1; i <= 900; i++) type(s.rec, "x".repeat(i));
+    expect(await s.rec.handIn()).toBe(true);
+    expect(s.bodies).toHaveLength(1);
+    expect(readMirror(localStorage, "c").events).toHaveLength(900);
+  });
+
   it("waits for a call already out before handing in", async () => {
     const { rec, bodies } = setup({
       reply: (b) => new Promise((r) => setTimeout(() => r(ok({ candidate: b.handIn ? "handed_in" : "sitting" })), 1_000)),
@@ -284,7 +477,7 @@ describe("the end", () => {
     const done = rec.handIn();
     await wait(0);
     expect(await done).toBe(false);
-    expect(rec.status()).toEqual({ save: "failed", left: false });
+    expect(rec.status()).toEqual({ save: "failed", left: false, superseded: false });
     down = false;
     type(rec, "ab");
     await wait(2_000);

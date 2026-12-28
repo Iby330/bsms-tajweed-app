@@ -4,6 +4,11 @@ import type { SyncRequest, SyncResponse } from "@/lib/exam-sitting/types";
 export type Sent = SyncResponse | "gone";
 export type Send = (body: SyncRequest, opts?: { keepalive?: boolean; signal?: AbortSignal }) => Promise<Sent>;
 
+/** On its own so that a test can stand in for it. */
+export function reloadPage() {
+  window.location.reload();
+}
+
 /** Rejects when no readable answer came back, which is the caller's cue to try again. */
 export function syncWith(token: string): Send {
   return async (body, opts) => {
