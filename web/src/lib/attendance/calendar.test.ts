@@ -150,7 +150,7 @@ describe("session counts", () => {
     [1, "sisters", "hifdh", 8],
     [2, "brothers", "tajweed", 6],
     [2, "brothers", "hifdh", 5],
-    [2, "sisters", "tajweed", 5],
+    [2, "sisters", "tajweed", 6],
     [2, "sisters", "hifdh", 6],
     [3, "brothers", "tajweed", 10],
     [3, "brothers", "hifdh", 10],
@@ -161,11 +161,12 @@ describe("session counts", () => {
   });
 
   it("counts a term's sessions rather than dividing its span by seven", () => {
-    // 28 Dec → 4 Feb is 39 days, but the last lesson is Monday 1 February and
-    // the 4th is the end of term event.
+    // 28 Dec → 4 Feb is 39 days, but the 4th is the end of term event: the
+    // brothers' last lesson is Monday the 1st, the sisters' Wednesday the 3rd.
     expect(termSessions(2, TT("brothers"))).toHaveLength(11);
-    for (const section of ["brothers", "sisters"] as const)
-      expect(termSessions(2, TT(section)).at(-1)).toBe("2027-02-01");
+    expect(termSessions(2, TT("sisters"))).toHaveLength(12);
+    expect(termSessions(2, TT("brothers")).at(-1)).toBe("2027-02-01");
+    expect(termSessions(2, TT("sisters")).at(-1)).toBe("2027-02-03");
   });
 
   it("squares Term 1 at eight of each, for both sections", () => {

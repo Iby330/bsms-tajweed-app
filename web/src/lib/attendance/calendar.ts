@@ -54,9 +54,9 @@ export type Term = {
  *
  * Every term opens on a Monday and closes on a Thursday, but they do not all
  * hold as many tajweed sessions as hifdh: 8 and 8 in Term 1, 10 and 10 in
- * Term 3, and 11 in Term 2, whose last lesson is a Monday (the brothers get 6
- * tajweed and 5 hifdh, the sisters 5 and 6). Anything that counts sessions must COUNT them and
- * never divide the span by seven.
+ * Term 3, but in Term 2 the brothers get 6 tajweed and 5 hifdh and the sisters
+ * 6 and 6. Anything that counts sessions must COUNT them and never divide the
+ * span by seven.
  *
  * Term 1 ends on the Thursday rather than the Wednesday the faculty dates
  * first gave, which is a deliberate correction: 26 November is a lesson. It
@@ -67,8 +67,9 @@ export type Term = {
 export const TERMS: readonly Term[] = [
   { id: 1, startsOn: "2026-10-05", endsOn: "2026-11-26" },
   // Brought forward a week from 4 January (owner, 2026-12-23; 0165). It closes
-  // on the end of term event; the last lesson is Monday 1 February, so the
-  // days after it are in HOLIDAYS.
+  // on the end of term event; the last lesson before it is Monday
+  // 1 February for the brothers and Wednesday 3 February for the sisters
+  // (owner, 2026-12-28), and the event's own day is in HOLIDAYS.
   { id: 2, startsOn: "2026-12-28", endsOn: "2027-02-04" },
   { id: 3, startsOn: "2027-03-15", endsOn: "2027-05-20" },
 ];
@@ -161,8 +162,6 @@ export function timetableFor(section: Section, className?: string | null): Timet
  * a normal lesson day is greyed out instead of just swallowing it.
  */
 export const HOLIDAYS: Readonly<Record<string, string>> = {
-  // Term 2's last lesson is Monday 1 February (owner, 2026-12-23).
-  "2027-02-03": "No lesson: the last one was Monday 1 February",
   "2027-02-04": "End of term event",
 };
 
@@ -200,7 +199,7 @@ export const EVENTS: readonly CalendarEvent[] = [
     date: "2027-02-04",
     kind: "event",
     title: "End of term event",
-    detail: "The last lesson of Term 2 is on Monday 1 February.",
+    detail: "The last lesson of Term 2 is Monday 1 February for the brothers and Wednesday 3 February for the sisters.",
   },
   {
     date: "2027-03-15",
