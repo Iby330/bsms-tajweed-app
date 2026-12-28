@@ -1160,6 +1160,138 @@ export type Database = {
           },
         ]
       }
+      exam_sitting_candidates: {
+        Row: {
+          answers: Json
+          created_at: string
+          id: string
+          last_seen_at: string | null
+          name: string
+          sitting_id: string
+          started_at: string | null
+          submitted_at: string | null
+          token: string
+          user_agent: string | null
+        }
+        Insert: {
+          answers?: Json
+          created_at?: string
+          id?: string
+          last_seen_at?: string | null
+          name: string
+          sitting_id: string
+          started_at?: string | null
+          submitted_at?: string | null
+          token: string
+          user_agent?: string | null
+        }
+        Update: {
+          answers?: Json
+          created_at?: string
+          id?: string
+          last_seen_at?: string | null
+          name?: string
+          sitting_id?: string
+          started_at?: string | null
+          submitted_at?: string | null
+          token?: string
+          user_agent?: string | null
+        }
+        Relationships: [
+        ]
+      }
+      exam_sitting_events: {
+        Row: {
+          candidate_id: string
+          client_at: string
+          data: Json
+          id: number
+          item_id: string | null
+          received_at: string
+          seq: number
+          type: string
+        }
+        Insert: {
+          candidate_id: string
+          client_at: string
+          data?: Json
+          id?: never
+          item_id?: string | null
+          received_at?: string
+          seq: number
+          type: string
+        }
+        Update: {
+          candidate_id?: string
+          client_at?: string
+          data?: Json
+          id?: never
+          item_id?: string | null
+          received_at?: string
+          seq?: number
+          type?: string
+        }
+        Relationships: [
+        ]
+      }
+      exam_sittings: {
+        Row: {
+          closed_at: string | null
+          created_at: string
+          created_by: string
+          id: string
+          opens_at: string | null
+          paper_id: string | null
+          snapshot: Json
+          title: string
+          updated_at: string
+        }
+        Insert: {
+          closed_at?: string | null
+          created_at?: string
+          created_by: string
+          id?: string
+          opens_at?: string | null
+          paper_id?: string | null
+          snapshot: Json
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          closed_at?: string | null
+          created_at?: string
+          created_by?: string
+          id?: string
+          opens_at?: string | null
+          paper_id?: string | null
+          snapshot?: Json
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "exam_sittings_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "exam_sittings_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "v_student_class_exam_max"
+            referencedColumns: ["student_id"]
+          },
+          {
+            foreignKeyName: "exam_sittings_paper_id_fkey"
+            columns: ["paper_id"]
+            isOneToOne: false
+            referencedRelation: "exam_papers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       expenses: {
         Row: {
           amount: number
@@ -2930,6 +3062,8 @@ export type Database = {
         Args: { capped?: boolean; failed_pct: number; sub_id: string }
         Returns: number
       }
+      owns_exam_candidate: { Args: { p_candidate: string }; Returns: boolean }
+      owns_exam_sitting: { Args: { p_sitting: string }; Returns: boolean }
       owns_exam_paper: { Args: { p_paper: string }; Returns: boolean }
       record_fee_deposit: {
         Args: { a: Database["public"]["Tables"]["applications"]["Row"] }
