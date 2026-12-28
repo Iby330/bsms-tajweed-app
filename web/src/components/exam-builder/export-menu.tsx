@@ -7,12 +7,15 @@
  * which Word and Google Docs swap for their own),
  * download either as a Word file (/api/exam-builder/<id>/docx), and
  * mark the paper final — which stamps each bank question on it as used in
- * "<code> <season>" — or reopen it. On a draft (shared) its owner
+ * "<code> <season>" — or reopen it. "Put online" makes a frozen copy students
+ * sit at their own links (lib/exam-sitting). On a draft (shared) its owner
  * can make it private again from here.
  */
 import { useState } from "react";
-import { ChevronDown, EyeOff, FileCheck2, FileDown, LockOpen, Printer, ScrollText } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { ChevronDown, EyeOff, FileCheck2, FileDown, Globe, LockOpen, Printer, ScrollText } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { createSitting } from "@/lib/exam-sitting/actions";
 import { usedLabel } from "@/lib/exam-builder/labels";
 import type { Paper } from "@/lib/exam-builder/types";
 import { ActionDownload, ActionHeading, ActionItem, ActionLink, ActionMenu, ActionSeparator } from "./action-menu";
@@ -28,7 +31,8 @@ export function ExportMenu({
   /** Shown on a draft (shared paper) to its owner. */
   onMakePrivate?: () => void;
 }) {
-  const [confirm, setConfirm] = useState<"final" | "reopen" | null>(null);
+  const router = useRouter();
+  const [confirm, setConfirm] = useState<"final" | "reopen" | "online" | null>(null);
   const final = paper.status === "final";
   const label = usedLabel(paper.code, paper.season);
 
@@ -72,6 +76,11 @@ export function ExportMenu({
           font, so the Qur&apos;an text will look different.
         </p>
         <ActionSeparator />
+        <ActionHeading>Online</ActionHeading>
+        <ActionItem onSelect={() => setConfirm("online")}>
+          <Globe /> Put online…
+        </ActionItem>
+        <ActionSeparator />
         <ActionHeading>Finish</ActionHeading>
         {final ? (
           <ActionItem onSelect={() => setConfirm("reopen")}>
@@ -93,6 +102,19 @@ export function ExportMenu({
         )}
       </ActionMenu>
 
+      <ConfirmDialog
+        open={confirm === "online"}
+        onOpenChange={(o) => { if (!o) setConfirm(null); }}
+        title="Put this paper online?"
+        confirmLabel="Put online"
+        onConfirm={async () => {
+          const res = await createSitting(paper.id);
+          if (!res.ok) return res.error;
+          router.push(`/teacher/exam-builder/online/${res.id}`);
+        }}
+      >
+        <p>This makes a copy of the paper as it is now for students to sit online. You choose when it opens.</p>
+      </ConfirmDialog>
       <ConfirmDialog
         open={confirm === "final"}
         onOpenChange={(o) => { if (!o) setConfirm(null); }}

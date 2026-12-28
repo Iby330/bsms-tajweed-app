@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowRight, ClipboardCheck, Library } from "lucide-react";
+import { ArrowRight, ClipboardCheck, Globe, Library } from "lucide-react";
 import { NewPaperButton, PaperList } from "@/components/exam-builder/paper-list";
 import { loadMyPapers } from "@/lib/exam-builder/queries";
 import { currentProfile } from "@/lib/supabase/server";
@@ -35,9 +35,13 @@ export default async function ExamBuilder() {
 
       <div className="mb-6 flex flex-wrap items-center justify-between gap-x-6 gap-y-4">
         {papers.length > 0 ? <NewPaperButton /> : <span />}
-        <nav aria-label="The question bank" className="flex flex-wrap items-center gap-x-6 gap-y-2">
+        <nav aria-label="Exam Builder pages" className="flex flex-wrap items-center gap-x-6 gap-y-2">
           <Link href="/teacher/exam-builder/bank" className={link}>
             <Library className="size-4" aria-hidden /> Browse the question bank
+            <ArrowRight className="size-3.5 transition-transform group-hover:translate-x-0.5" aria-hidden />
+          </Link>
+          <Link href="/teacher/exam-builder/online" className={link}>
+            <Globe className="size-4" aria-hidden /> Online exams
             <ArrowRight className="size-3.5 transition-transform group-hover:translate-x-0.5" aria-hidden />
           </Link>
           {profile?.role === "teacher" && (

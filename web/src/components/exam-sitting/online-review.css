@@ -1,0 +1,69 @@
+/* The review of one online exam. Unlayered, so the print rules outrank the
+   app shell's, and scoped to pages that hold the review. */
+
+.online-review {
+  --exam-pic-max: 92px;
+}
+/* A picture is paper: white behind it in dark mode too, so its black ink reads. */
+.online-review .exam-q-image {
+  background: #fff;
+  border-radius: 2px;
+}
+/* The prompt is bold, but Uthmanic Hafs has no bold and a faked one smears the marks. */
+.online-review .ar-quran {
+  font-weight: 400;
+}
+
+@media print {
+  html:has(.online-review) {
+    color-scheme: light !important;
+    background: #fff !important;
+  }
+  html:has(.online-review) body {
+    background: #fff !important;
+    padding: 0 !important;
+  }
+  html:has(.online-review) body::after,
+  html:has(.online-review) :is(.rail, .topbar, .tabs, .backdrop, .skiplink),
+  .online-review .trail {
+    display: none !important;
+  }
+  html:has(.online-review) :is(.appshell, .shellmain) {
+    display: block;
+  }
+  html:has(.online-review) .shellview {
+    max-width: none;
+    padding: 0;
+  }
+  /* The navy light tokens, as .exam-sheet pins them, whatever the theme. */
+  .online-review {
+    --background: #fff;
+    --foreground: #00004d;
+    --card: #fff;
+    --card-foreground: #00004d;
+    --muted: #eeeef8;
+    --muted-foreground: #3a3a85;
+    --border: #c8c8dc;
+    --brand: #2f4fd0;
+    --ok: #2e5e4e;
+    --warn: #9a5314;
+    --danger: #8c3b2e;
+    --ink-3: #58586d;
+    color: #00004d;
+    font-size: 11pt;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+  .online-review .masthead {
+    padding: 0 0 16px;
+  }
+  .online-review .masthead h1 {
+    font-size: 22pt;
+  }
+  .online-review :is(h2, h3) {
+    break-after: avoid;
+  }
+  .online-review :is(img, .online-review-option) {
+    break-inside: avoid;
+  }
+}
