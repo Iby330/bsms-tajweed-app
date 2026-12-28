@@ -1,0 +1,13 @@
+/* The student's exam page. The sheet itself is `.exam-sheet` from the Exam
+   Builder, so the Arabic is set and sized as it is there. Unlayered, for the
+   same reason as that file: `.ar-quran` is. */
+
+/* The bar meets the top of the screen, clear of an iPhone's clock. */
+.sit-bar {
+  padding-top: max(0.5rem, env(safe-area-inset-top, 0px));
+}
+/* A box reached with Tab must not stop underneath the bar. */
+html:has(.sit-bar) {
+  scroll-padding-top: calc(5rem + env(safe-area-inset-top, 0px));
+  scroll-padding-bottom: 2rem;
+}

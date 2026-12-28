@@ -71,6 +71,16 @@ const PUBLIC_PATHS = [
   "/preview/review",
 ];
 
+/**
+ * An online exam sitting, /sit/<token>, and the /sync endpoint under it. The
+ * token in the path is the credential: a candidate has no account to sign in
+ * with, and the page and the endpoint each look the token up themselves
+ * (lib/exam-sitting/public.ts) and 404 when it is nobody's. A prefix, not an
+ * entry above, because every link is different. The trailing slash is part of
+ * it, so a future /sitting is not public by accident.
+ */
+const SIT_PREFIX = "/sit/";
+
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
@@ -131,7 +141,7 @@ export async function proxy(request: NextRequest) {
     return NextResponse.redirect(to);
   }
 
-  const isPublic = PUBLIC_PATHS.includes(pathname);
+  const isPublic = PUBLIC_PATHS.includes(pathname) || pathname.startsWith(SIT_PREFIX);
 
   // Signed out on a protected page — send to login, remembering where they were
   // headed so the deep link survives the detour.
