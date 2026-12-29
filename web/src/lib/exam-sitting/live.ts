@@ -1,5 +1,6 @@
 /** The control room's numbers for one candidate, worked out from the answers and the record. */
 import { summariseCandidate, type Flag } from "./integrity";
+import type { Tally } from "./marking";
 import type { Answers, CandidateState, SitEvent, SittingState } from "./types";
 
 export type LiveCandidate = {
@@ -12,6 +13,8 @@ export type LiveCandidate = {
   last_seen_at: string | null;
   answered: number;
   flagCount: number;
+  /** Null until they start. */
+  score: Tally | null;
 };
 
 export type LiveSitting = {
@@ -20,6 +23,10 @@ export type LiveSitting = {
   state: SittingState;
   opens_at: string | null;
   closed_at: string | null;
+  /** Null = the students cannot see their scores. */
+  released_at: string | null;
+  /** The paper has a part done in person, which can be marked before the student starts. */
+  inPerson: boolean;
   /** Null once the paper has been deleted. */
   paper_id: string | null;
   /** The server's clock when this was read, epoch ms. */

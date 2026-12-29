@@ -3,10 +3,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("@/lib/supabase/admin", () => ({ supabaseAdmin: vi.fn() }));
 
 import { supabaseAdmin } from "@/lib/supabase/admin";
-import { candidateByToken, signSittingImages, syncCandidate } from "./public";
+import { candidateByToken, markingOf, signSittingImages, syncCandidate } from "./public";
 
 const TOKEN = "t".repeat(43);
 const NOW = new Date("2026-12-29T18:30:00.000Z");
+
+const RELEASED = "2026-12-31T09:09:09+00:00";
 
 type Call = { table: string; op: string; args: unknown[]; filters: unknown[][] };
 type Reply = { data?: unknown; error?: { message: string } | null };
@@ -17,10 +19,10 @@ function fakeDb({ candidate = {}, sitting = {}, lastSeq = 0, fail = [] as string
   const rows: Record<string, unknown> = {
     exam_sitting_candidates: {
       id: "c1", sitting_id: "s1", name: "Amina", token: TOKEN, started_at: "2026-12-29T18:00:00Z", submitted_at: null,
-      last_seen_at: null, answers: { w: { text: "old" }, w2: { text: "kept" } }, user_agent: null, active_page: null, created_at: "", ...candidate,
+      last_seen_at: null, answers: { w: { text: "old" }, w2: { text: "kept" } }, user_agent: null, active_page: null, created_at: "", marks: { w: 77.5 }, ...candidate,
     },
     exam_sittings: {
-      id: "s1", opens_at: "2026-12-29T18:00:00+00:00", closed_at: null, title: "Exam", ...sitting,
+      id: "s1", opens_at: "2026-12-29T18:00:00+00:00", closed_at: null, title: "Exam", released_at: RELEASED, ...sitting,
       snapshot: {
         paper: { title: "Exam", date_label: "", duration_label: "", notes: [], code: "", season: "" },
         sections: [{ id: "a", title: "A", kind: "questions", position: 1, practical: null }],
@@ -156,6 +158,36 @@ describe("syncCandidate", () => {
     const db = fakeDb({ sitting: { closed_at: "2026-12-29T18:20:00Z" } });
     expect(await sync({ answers: { w: { text: "n" } }, events: [typed], handIn: true })).toMatchObject({ state: "closed", candidate: "sitting" });
     expect(db.patches()).toEqual(["last_seen_at,user_agent"]);
+  });
+});
+
+describe("marks", () => {
+  const selected = (db: ReturnType<typeof fakeDb>) => db.calls.filter((c) => c.op === "select").map((c) => String(c.args[0]));
+
+  it("are never asked for on the way in from a token", async () => {
+    const db = fakeDb();
+    await candidateByToken(TOKEN);
+    expect(selected(db)).toHaveLength(2);
+    for (const columns of selected(db)) expect(columns).not.toMatch(/\*|marks|released/);
+  });
+
+  it.each([
+    ["a poll", {}, {}], ["a save and hand-in", {}, { answers: { w: { text: "n" } }, events: [typed], handIn: true }],
+    ["a poll once closed and released", { closed_at: "2026-12-29T18:20:00Z" }, {}],
+  ])("are not in the reply to %s", async (_, sitting, body) => {
+    const db = fakeDb({ sitting });
+    const reply = await sync(body);
+    expect(Object.keys(reply!).sort()).toEqual(["candidate", "lastSeq", "now", "ok", "opensAt", "state"]);
+    expect(JSON.stringify(reply)).not.toMatch(/77\.5|2026-12-31|marks|released/);
+    for (const columns of selected(db)) expect(columns).not.toMatch(/\*|marks|released/);
+  });
+
+  it("are not read before they are released", async () => {
+    const db = fakeDb({ sitting: { released_at: null } });
+    expect(await markingOf("s1", "c1")).toEqual({ marks: {}, releasedAt: null });
+    expect(db.calls.map((c) => c.table)).toEqual(["exam_sittings"]);
+    fakeDb();
+    expect(await markingOf("s1", "c1")).toEqual({ marks: { w: 77.5 }, releasedAt: RELEASED });
   });
 });
 

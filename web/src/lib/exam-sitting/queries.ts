@@ -2,9 +2,10 @@ import "server-only";
 import { supabaseServer } from "@/lib/supabase/server";
 import { isUuid } from "@/lib/exam-builder/validate";
 import { answeredCount, flagCount, heldUpTo, isWriting, type LiveSitting } from "./live";
-import { parseAnswers, parseSnapshot, toSitEvents } from "./rows";
+import { markSections, reviewSections, scoreOf, type Tally } from "./marking";
+import { parseAnswers, parseMarks, parseSnapshot, toSitEvents } from "./rows";
 import { candidateState, sittingState } from "./state";
-import type { CandidateRow, SitEvent, SittingRow, SittingState } from "./types";
+import type { Answers, CandidateRow, Marks, SitEvent, SittingRow, SittingState, Snapshot } from "./types";
 
 /**
  * The teacher's reads of online sittings. Every one goes through the caller's
@@ -105,7 +106,7 @@ export async function loadLive(id: string): Promise<LiveSitting | null> {
   if (!isUuid(id)) return null;
   const db = await supabaseServer();
   const [sitting, people] = await Promise.all([
-    db.from("exam_sittings").select("id, title, opens_at, closed_at, paper_id").eq("id", id).maybeSingle(),
+    db.from("exam_sittings").select("id, title, opens_at, closed_at, released_at, paper_id, snapshot").eq("id", id).maybeSingle(),
     db.from("exam_sitting_candidates").select("*").eq("sitting_id", id).order("created_at").order("id"),
   ]);
   if (sitting.error) throw new Error(`Couldn't load the online exam: ${sitting.error.message}`);
@@ -113,7 +114,10 @@ export async function loadLive(id: string): Promise<LiveSitting | null> {
   if (!sitting.data) return null;
 
   const now = new Date();
-  const state = sittingState(sitting.data, now);
+  // The paper is for the totals and stays here: it has the answers in it.
+  const { snapshot: stored, ...row } = sitting.data;
+  const snapshot = parseSnapshot(stored);
+  const state = sittingState(row, now);
   const candidates = await Promise.all(
     (people.data ?? []).map(async (c) => {
       const answers = parseAnswers(c.answers);
@@ -128,10 +132,16 @@ export async function loadLive(id: string): Promise<LiveSitting | null> {
         last_seen_at: c.last_seen_at,
         answered: answeredCount(answers),
         flagCount: c.started_at ? flagCount(await eventsSoFar(db, c.id), answers, isWriting(state, who), { candidateId: c.id }) : 0,
+        score: who === "waiting" ? null : tally(snapshot, answers, parseMarks(c.marks)),
       };
     }),
   );
-  return { ...sitting.data, state, now: now.getTime(), candidates };
+  return { ...row, state, now: now.getTime(), inPerson: reviewSections(snapshot).some((s) => s.offline), candidates };
+}
+
+function tally(snapshot: Snapshot, answers: Answers, marks: Marks): Tally {
+  const { awarded, available, unmarked } = scoreOf(markSections(snapshot, answers), marks);
+  return { awarded, available, unmarked };
 }
 
 export type CandidateReview = { sitting: SittingRow; candidate: CandidateRow; events: SitEvent[] };
@@ -147,5 +157,5 @@ export async function loadCandidateReview(sittingId: string, candidateId: string
   ]);
   if (candidate.error) throw new Error(`Couldn't load the student: ${candidate.error.message}`);
   if (!sitting || !candidate.data) return null;
-  return { sitting, candidate: { ...candidate.data, answers: parseAnswers(candidate.data.answers) }, events };
+  return { sitting, candidate: { ...candidate.data, answers: parseAnswers(candidate.data.answers), marks: parseMarks(candidate.data.marks) }, events };
 }

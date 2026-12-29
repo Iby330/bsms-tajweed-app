@@ -81,11 +81,8 @@ not sent, and shows "This exam is open somewhere else" with a button that reload
 
 ### Honesty
 
-The Start screen says, in plain words, that the page records everything typed,
-pasted, deleted and changed in each answer, anything copied, when the student leaves
-the page, the size of the window and whether a second screen is connected, and
-screenshot and print attempts where it can see them, and that the teacher sees this. It is fair to the student, it is what UK GDPR
-transparency asks for, and it deters.
+The Start screen no longer says what is recorded: the owner asked for the notice to be
+removed on 2026-12-29 and tells students before the exam.
 
 We record; we do not block. Paste is not disabled.
 
@@ -213,9 +210,37 @@ IP addresses are not recorded, by the owner's choice.
   rebuilds the answer as it was at each moment, with the time of each step.
   Prints cleanly.
 
-Marks are not entered here. The end-of-term mark screen already exists.
+## Marks and release (added 2026-12-29)
 
-## Data (migrations `0171_exam_sittings.sql`, `0172_exam_sitting_active_page.sql`)
+The practical part is done with the teacher in person while the student is sitting the
+exam, so the teacher marks on the live paper and the student sees no sign of it.
+
+- **Entering marks.** On the review page, at any time, the exam included. Every question
+  that is not multiple choice has a box: 0 to the question's marks, in halves, empty for
+  not marked. The in-person sections are listed there with their boxes, and can be marked
+  before the student starts. A practical that is a table has no items, so it has one mark,
+  kept under the section's id. Each box saves itself through `exam_sitting_set_mark`
+  (0173), which merges one mark in one statement and runs under the teacher's own row
+  level security.
+- **Multiple choice** is marked from the answers each time, all or nothing. One with no
+  correct option on the paper counts as not marked. Multiple choice inside an in-person
+  section was never put to the student on the screen, so it is marked by hand.
+- **Totals** (`scoreOf` in `marking.ts`) are per section and overall. The control room shows
+  each student's total, or how many are left to mark. Questions worth no marks are left out.
+- **Release.** `released_at` is set by the teacher, only while the exam is closed. Reopening
+  clears it, and the teacher can take the scores back.
+- **What the student sees.** Nothing until the exam is closed AND released. Then the closed
+  screen shows each section's marks and the total. A section with anything unmarked says
+  "Not marked yet", and then there is no total. No question's mark and no answer is shown.
+  A student who never started sees no scores.
+- **Where that is enforced.** On the server. `candidateByToken()` names its columns and
+  leaves out `marks` and `released_at`, so the sync endpoint never holds them.
+  `/sit/[token]/page.tsx` alone calls `markingOf()`, which reads no marks before release, and
+  `studentScores()`, which is null unless both conditions hold. Saving a mark revalidates
+  nothing, and the sync reply does not change on release: the student sees the scores when
+  they open or reload the link.
+
+## Data (migrations `0171_exam_sittings.sql`, `0172_exam_sitting_active_page.sql`, `0173_exam_sitting_marks.sql`)
 
 ```
 exam_sittings
@@ -226,6 +251,7 @@ exam_sittings
   snapshot jsonb not null      -- { paper, sections, items } WITH answers. Server only.
   opens_at timestamptz
   closed_at timestamptz
+  released_at timestamptz     -- 0173: null = scores not released
   created_at, updated_at timestamptz not null default now()
 
 exam_sitting_candidates
@@ -235,6 +261,7 @@ exam_sitting_candidates
   token text not null unique   -- 32 random bytes, base64url
   started_at, submitted_at, last_seen_at timestamptz
   answers jsonb not null default '{}'   -- { [itemId]: { text } | { choices: number[] } }
+  marks jsonb not null default '{}'     -- 0173: { [itemId]: number }
   active_page text             -- 0172: the page load that may write
   user_agent text
   created_at timestamptz not null default now()
@@ -294,5 +321,5 @@ accepted while open). Pictures are signed with the service role for 6 hours.
 
 ## Out of scope
 
-Blocking paste, forcing full screen, webcam, time limits per candidate, entering
-marks, sittings shared between teachers, a scheduled closing time.
+Blocking paste, forcing full screen, webcam, time limits per candidate,
+sittings shared between teachers, a scheduled closing time.

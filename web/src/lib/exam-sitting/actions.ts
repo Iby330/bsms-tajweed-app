@@ -22,7 +22,9 @@ import type { Result } from "@/lib/exam-builder/types";
 import { isUuid } from "@/lib/exam-builder/validate";
 import { cleanCandidateName, cleanOpensAt } from "./clean";
 import type { LiveSitting } from "./live";
+import { isMark, markSections } from "./marking";
 import { loadLive } from "./queries";
+import { parseSnapshot } from "./rows";
 import { buildSnapshot } from "./snapshot";
 import { newToken } from "./token";
 import type { Snapshot } from "./types";
@@ -34,6 +36,7 @@ type SittingPatch = Database["public"]["Tables"]["exam_sittings"]["Update"];
 const NO_PAPER = "That paper isn't there any more, or it's private to another teacher.";
 const NO_SITTING = "That online exam isn't there any more, or it isn't yours.";
 const NO_CANDIDATE = "That student isn't on this exam any more.";
+const NO_QUESTION = "That question isn't on this exam.";
 const STARTED = "A student has already started, so this can't change now.";
 
 const fail = (error: string): Fail => ({ ok: false, error });
@@ -119,7 +122,7 @@ export async function openNow(sittingId: string): Promise<Result> {
   if (!isUuid(sittingId)) return fail(NO_SITTING);
   const me = await teacher();
   if (!me.ok) return me;
-  return writeSitting(me.db, sittingId, { opens_at: new Date().toISOString(), closed_at: null });
+  return writeSitting(me.db, sittingId, { opens_at: new Date().toISOString(), closed_at: null, released_at: null });
 }
 
 export async function closeNow(sittingId: string): Promise<Result> {
@@ -129,11 +132,36 @@ export async function closeNow(sittingId: string): Promise<Result> {
   return writeSitting(me.db, sittingId, { closed_at: new Date().toISOString() });
 }
 
+/** The scores are taken back with it: answers can change again. */
 export async function reopen(sittingId: string): Promise<Result> {
   if (!isUuid(sittingId)) return fail(NO_SITTING);
   const me = await teacher();
   if (!me.ok) return me;
-  return writeSitting(me.db, sittingId, { closed_at: null });
+  return writeSitting(me.db, sittingId, { closed_at: null, released_at: null });
+}
+
+/** Let the students see their scores. Only once the exam is closed. */
+export async function releaseScores(sittingId: string): Promise<Result> {
+  if (!isUuid(sittingId)) return fail(NO_SITTING);
+  const me = await teacher();
+  if (!me.ok) return me;
+  const now = new Date().toISOString();
+  // The condition is in the update itself, so reopening in the same second never leaves an open exam released.
+  const { data, error } = await me.db
+    .from("exam_sittings").update({ released_at: now, updated_at: now })
+    .eq("id", sittingId).not("closed_at", "is", null).select("id");
+  if (error) return dbFail(error);
+  if (data?.length) return { ok: true };
+  const still = await me.db.from("exam_sittings").select("id").eq("id", sittingId).maybeSingle();
+  if (still.error) return dbFail(still.error);
+  return fail(still.data ? "Close the exam before you release the scores." : NO_SITTING);
+}
+
+export async function withdrawScores(sittingId: string): Promise<Result> {
+  if (!isUuid(sittingId)) return fail(NO_SITTING);
+  const me = await teacher();
+  if (!me.ok) return me;
+  return writeSitting(me.db, sittingId, { released_at: null });
 }
 
 /** Copy the paper again, so edits made since are included. Returns how many questions it now has. */
@@ -221,4 +249,32 @@ export async function letBackIn(candidateId: string): Promise<Result> {
     .from("exam_sitting_candidates").update({ submitted_at: null }).eq("id", candidateId).select("id");
   if (error) return dbFail(error);
   return data?.length ? { ok: true } : fail(NO_CANDIDATE);
+}
+
+/**
+ * The teacher's mark for one question, or null to clear it. `itemId` is a
+ * snapshot item's id, or the section's for a practical that is a table. Works
+ * at any time, the exam included, and changes nothing on the student's page.
+ */
+export async function setMark(candidateId: string, itemId: string, marks: number | null): Promise<Result> {
+  if (!isUuid(candidateId)) return fail(NO_CANDIDATE);
+  if (!isUuid(itemId)) return fail(NO_QUESTION);
+  const me = await teacher();
+  if (!me.ok) return me;
+  const candidate = await me.db.from("exam_sitting_candidates").select("sitting_id").eq("id", candidateId).maybeSingle();
+  if (candidate.error) return dbFail(candidate.error);
+  if (!candidate.data) return fail(NO_CANDIDATE);
+  const sitting = await me.db.from("exam_sittings").select("snapshot").eq("id", candidate.data.sitting_id).maybeSingle();
+  if (sitting.error) return dbFail(sitting.error);
+  if (!sitting.data) return fail(NO_SITTING);
+
+  const slot = markSections(parseSnapshot(sitting.data.snapshot), {}).flatMap((s) => s.slots).find((s) => s.id === itemId);
+  if (!slot) return fail(NO_QUESTION);
+  if (slot.by === "auto") return fail("Multiple choice is marked for you.");
+  if (marks !== null && !isMark(marks, slot.max)) return fail(`Use 0 to ${slot.max}, in whole or half marks.`);
+
+  // One statement in the database, so marks saved close together cannot undo each other.
+  const { data, error } = await me.db.rpc("exam_sitting_set_mark", { p_candidate: candidateId, p_item: itemId, p_marks: marks });
+  if (error) return dbFail(error);
+  return data ? { ok: true } : fail(NO_CANDIDATE);
 }

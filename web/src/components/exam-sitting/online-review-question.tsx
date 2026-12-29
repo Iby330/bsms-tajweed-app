@@ -3,6 +3,7 @@
  * answered, the mark scheme, and what the record says about how the answer
  * was written. A server component: only the replay is interactive.
  */
+import type { ReactNode } from "react";
 import { OptionList, QuestionPrompt, type RenderQuran } from "@/components/exam-builder/question-prompt";
 import { MixedText } from "@/components/app/mixed-text";
 import { marksLabel } from "@/lib/exam-builder/numbering";
@@ -19,7 +20,7 @@ import { OnlineReplay } from "./online-replay";
 
 export const questionAnchor = (itemId: string) => `question-${itemId}`;
 
-export function OnlineReviewQuestion({ q, label, answer, hiddenWord, summary, steps, imageUrls, renderQuran }: {
+export function OnlineReviewQuestion({ q, label, answer, hiddenWord, summary, steps, imageUrls, renderQuran, markInput }: {
   q: ReviewQuestion;
   /** "Question 3", or with its section when the paper has several. */
   label: string;
@@ -30,6 +31,8 @@ export function OnlineReviewQuestion({ q, label, answer, hiddenWord, summary, st
   steps: ReplayStep[];
   imageUrls: Record<string, string>;
   renderQuran: RenderQuran;
+  /** Where the teacher enters the marks. Multiple choice has none. */
+  markInput?: ReactNode;
 }) {
   const { item, number } = q;
   const written = item.kind === "short";
@@ -59,6 +62,8 @@ export function OnlineReviewQuestion({ q, label, answer, hiddenWord, summary, st
             : <p className="text-sm text-muted-foreground">The paper has no answer written for this question.</p>}
         </div>
       )}
+
+      {markInput}
 
       {(written || when) && (
         <p className="text-sm text-muted-foreground">

@@ -19,6 +19,13 @@ export type Answer = { text: string } | { choices: number[] };
 /** Item id → answer. */
 export type Answers = Record<string, Answer>;
 
+/**
+ * Item id → marks the teacher gave. A practical table has no items, so its one
+ * mark is under the section's id. Never sent to the student: they get
+ * `StudentScores`, and only once released.
+ */
+export type Marks = Record<string, number>;
+
 // ── events ─────────────────────────────────────────────────────────────────
 
 export const SIT_EVENT_TYPES = [
@@ -96,7 +103,7 @@ export type StudentPaper = {
   items: StudentItem[];
 };
 
-// ── rows (migrations 0171, 0172) ──────────────────────────────────────────────────
+// ── rows (migrations 0171, 0172, 0173) ──────────────────────────────────────────────────
 
 export type SittingRow = {
   id: string;
@@ -106,6 +113,8 @@ export type SittingRow = {
   snapshot: Snapshot;
   opens_at: string | null;
   closed_at: string | null;
+  /** When the scores were released to the students. Null = not released. */
+  released_at: string | null;
   created_at: string;
   updated_at: string;
 };
@@ -119,6 +128,7 @@ export type CandidateRow = {
   submitted_at: string | null;
   last_seen_at: string | null;
   answers: Answers;
+  marks: Marks;
   /** The page load that may write. Null until one has claimed the exam. */
   active_page: string | null;
   user_agent: string | null;

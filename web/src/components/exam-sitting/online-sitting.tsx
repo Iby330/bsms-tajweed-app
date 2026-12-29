@@ -19,9 +19,11 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import type { Result } from "@/lib/exam-builder/types";
 import {
-  addCandidate, closeNow, deleteSitting, letBackIn, openNow, pulseSitting, refreshSnapshot, removeCandidate, reopen, setOpensAt,
+  addCandidate, closeNow, deleteSitting, letBackIn, openNow, pulseSitting, refreshSnapshot, releaseScores,
+  removeCandidate, reopen, setOpensAt, withdrawScores,
 } from "@/lib/exam-sitting/actions";
-import { clock, fromLondonFields, londonFields, roughly, stateSentence } from "@/lib/exam-sitting/format";
+import { formatMarks } from "@/lib/exam-builder/numbering";
+import { clock, fromLondonFields, londonFields, longDay, roughly, stateSentence } from "@/lib/exam-sitting/format";
 import type { LiveCandidate, LiveSitting } from "@/lib/exam-sitting/live";
 import { LIMITS } from "@/lib/exam-sitting/types";
 import { cn } from "@/lib/utils";
@@ -47,7 +49,7 @@ export function OnlineSitting({ initial, questions: initialQuestions }: { initia
   const [lost, setLost] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [asking, setAsking] = useState<"close" | "delete" | null>(null);
+  const [asking, setAsking] = useState<"close" | "delete" | "release" | null>(null);
   const [removing, setRemoving] = useState<LiveCandidate | null>(null);
   const [pending, start] = useTransition();
   const id = initial.id;
@@ -100,6 +102,7 @@ export function OnlineSitting({ initial, questions: initialQuestions }: { initia
 
   const { state, candidates } = live;
   const started = candidates.filter((c) => c.state !== "waiting").length;
+  const unmarked = candidates.filter((c) => c.score && c.score.unmarked > 0).length;
   const canSetTime = state === "locked" || (state === "open" && started === 0);
 
   return (
@@ -146,6 +149,34 @@ export function OnlineSitting({ initial, questions: initialQuestions }: { initia
         )}
       </Panel>
 
+      <Panel title="Scores">
+        {live.released_at ? (
+          <>
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+              <Pill tone="ok">Scores released</Pill>
+              <p className="font-medium">Released on {longDay(live.released_at)} at {clock(live.released_at)}.</p>
+            </div>
+            <p className="text-sm text-muted-foreground">
+              Students see their marks for each section when they open or reload their link. Reopening the exam takes the scores back.
+            </p>
+            <Button variant="outline" size="lg" className="justify-self-start" disabled={pending}
+              onClick={() => press(() => withdrawScores(id), "The scores are hidden from students again.")}>
+              Take the scores back
+            </Button>
+          </>
+        ) : (
+          <>
+            <p className="text-sm text-muted-foreground">
+              Students cannot see any marks yet.{" "}
+              {state === "closed" ? "Release the scores when you are ready." : "Once the exam is closed you can release the scores."}
+            </p>
+            <Button size="lg" className="justify-self-start" disabled={pending || state !== "closed"} onClick={() => setAsking("release")}>
+              Release scores
+            </Button>
+          </>
+        )}
+      </Panel>
+
       <Panel title="The paper">
         {live.paper_id && (
           <div className="grid justify-items-start gap-1.5">
@@ -180,7 +211,7 @@ export function OnlineSitting({ initial, questions: initialQuestions }: { initia
           <li>Each student opens their own link. They do not need an account.</li>
           <li>The exam stays locked until the opening time, then opens by itself.</li>
           <li>You close it. It does not close by itself.</li>
-          <li>Everything they type, paste and delete is recorded, and so is each time they leave the page. They are told this before they start.</li>
+          <li>Everything they type, paste and delete is recorded, and so is each time they leave the page.</li>
         </ul>
       </Panel>
 
@@ -188,10 +219,17 @@ export function OnlineSitting({ initial, questions: initialQuestions }: { initia
         title="Close this exam now?" confirmLabel="Close now" onConfirm={() => run(() => closeNow(id))}>
         <p>Students will not be able to change their answers. You can reopen it later.</p>
       </ConfirmDialog>
+      <ConfirmDialog open={asking === "release"} onOpenChange={(o) => { if (!o) setAsking(null); }}
+        title="Release the scores?" confirmLabel="Release scores" onConfirm={() => run(() => releaseScores(id))}>
+        <p>{releaseWarning(unmarked)}Each student will see their marks for each section on their own link.</p>
+      </ConfirmDialog>
       <ConfirmDialog open={removing !== null} onOpenChange={(o) => { if (!o) setRemoving(null); }}
         title={`Remove ${removing?.name ?? "this student"}?`} confirmLabel="Remove" tone="destructive"
         onConfirm={() => (removing ? run(() => removeCandidate(removing.id)) : undefined)}>
-        <p>Their link will stop working. If you add them again they will need a new one.</p>
+        <p>
+          Their link will stop working. If you add them again they will need a new one.
+          {live.inPerson && " Any marks you have entered for them are deleted too."}
+        </p>
       </ConfirmDialog>
       <ConfirmDialog open={asking === "delete"} onOpenChange={(o) => { if (!o) setAsking(null); }}
         title="Delete this sitting?" confirmLabel="Delete sitting" tone="destructive"
@@ -208,6 +246,13 @@ export function OnlineSitting({ initial, questions: initialQuestions }: { initia
       </ConfirmDialog>
     </div>
   );
+}
+
+/** Said before the scores go out. Empty when everything is marked. Exported for tests. */
+export function releaseWarning(unmarked: number): string {
+  if (unmarked === 0) return "";
+  return `${unmarked} ${unmarked === 1 ? "student still has" : "students still have"} unmarked questions. `
+    + "Those sections will say Not marked yet, with no overall total. ";
 }
 
 /** What deleting takes with it. Exported for tests. */
@@ -328,13 +373,18 @@ function Student({ c, live, questions, busy, onLetBackIn, onRemove }: {
               ? <span className="inline-flex items-center gap-1 text-warn"><Flag className="size-3.5" aria-hidden />{c.flagCount}</span>
               : "None"}
           </Fact>
+          {c.score && (
+            <Fact label="Marks">
+              {c.score.unmarked > 0 ? `${c.score.unmarked} to mark` : `${formatMarks(c.score.awarded)} / ${formatMarks(c.score.available)}`}
+            </Fact>
+          )}
         </dl>
       )}
       <StudentLink name={c.name} token={c.token} />
       <div className="flex flex-wrap gap-2 empty:hidden">
-        {c.state !== "waiting" && (
+        {(c.state !== "waiting" || live.inPerson) && (
           <Link href={review} className={buttonVariants({ variant: "outline", size: "lg" })}>
-            See answers<span className="sr-only"> from {c.name}</span>
+            {c.state === "waiting" ? "Enter marks" : "Answers and marks"}<span className="sr-only"> for {c.name}</span>
           </Link>
         )}
         {c.state === "handed_in" && (

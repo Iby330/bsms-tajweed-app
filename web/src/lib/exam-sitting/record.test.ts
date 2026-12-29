@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { replayFrames, summariseCandidate } from "./integrity";
 import { answeredCount, flagCount, heldUpTo, isWriting } from "./live";
 import { replaySteps, stepsToEvents } from "./replay";
-import { parseAnswers, parseSnapshot, toSitEvents } from "./rows";
+import { parseAnswers, parseMarks, parseSnapshot, toSitEvents } from "./rows";
 import { pageTimeline } from "./timeline";
 import { trapWord } from "./trap";
 import type { SitEvent, SitEventType } from "./types";
@@ -104,6 +104,8 @@ describe("reading rows", () => {
   it("reads malformed json as empty", () => {
     expect(parseAnswers({ a: { text: "x" }, b: { choices: [1, "2"] }, c: 4, d: {} })).toEqual({ a: { text: "x" }, b: { choices: [1] } });
     expect(parseAnswers([])).toEqual({});
+    expect(parseMarks({ a: 1.5, b: "2", c: null })).toEqual({ a: 1.5 });
+    expect(parseMarks(null)).toEqual({});
     expect(parseSnapshot(null)).toEqual({ paper: { title: "", date_label: "", duration_label: "", notes: [], code: "", season: "" }, sections: [], items: [] });
   });
 });

@@ -60,14 +60,9 @@ export function SitStart({ token, candidateId, title, name, notes, opensAt }: {
         </section>
       ) : null}
       <section className="space-y-2">
-        <h2 className="text-base">What this page records</h2>
-        <p>
-          This page records everything you type, paste, delete and change in each answer, and anything you copy. It
-          also records when you leave this page and when you come back, the size of the window and whether a second
-          screen is connected, and attempts to take a screenshot or print, where it can see them. Your teacher sees
-          this record.
-        </p>
+        <h2 className="text-base">Writing your answers</h2>
         <p>Your answers save by themselves as you write.</p>
+        <p>There is an Arabic keyboard under each written answer box, so you do not need to leave this page to find one.</p>
       </section>
       <Button size="lg" className="h-11 w-full px-8 text-base sm:w-auto" disabled={busy} onClick={start}>
         {busy ? "Starting" : "Start the exam"}

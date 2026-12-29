@@ -1,12 +1,14 @@
 "use client";
 
-import { memo, useState, type CSSProperties, type ReactNode } from "react";
+import { memo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { MixedText } from "@/components/app/mixed-text";
 import { QuestionPrompt, type RenderQuran } from "@/components/exam-builder/question-prompt";
 import { Textarea } from "@/components/ui/textarea";
 import { marksLabel } from "@/lib/exam-builder/numbering";
 import { trapSentence } from "@/lib/exam-sitting/trap";
 import { LIMITS, type Answer, type StudentItem } from "@/lib/exam-sitting/types";
+import { SitArabicKeys } from "./sit-arabic-keys";
+import { backspaceAt, insertAt, type Edited } from "./sit-arabic-layout";
 import type { Recorder } from "./sit-recorder";
 import { isAnswered } from "./sit-text";
 
@@ -66,6 +68,9 @@ type AnswerProps = Props & { labelledBy: string };
 function Written({ item, recorder, initial, locked, onAnswered, labelledBy }: AnswerProps) {
   const rows = Math.max(3, item.answerLines);
   const id = item.id;
+  const box = useRef<HTMLTextAreaElement>(null);
+  /** The caret has been put somewhere, by the student or by a key on the screen. */
+  const placed = useRef(false);
 
   const read = (el: HTMLTextAreaElement, inputType: string) => {
     if (!recorder) return;
@@ -75,36 +80,65 @@ function Written({ item, recorder, initial, locked, onAnswered, labelledBy }: An
   const selected = (el: HTMLTextAreaElement) =>
     ({ text: el.value.slice(el.selectionStart, el.selectionEnd).slice(0, LIMITS.copyChars) });
 
+  /** A key on the screen. The box is not focused for it: on a phone that would bring up the phone's own keyboard. */
+  const press = (change: (value: string, start: number, end: number) => Edited, inputType: string) => {
+    const el = box.current;
+    if (!el || !recorder || locked) return;
+    // A box not yet touched reports its caret at the start, in front of an
+    // answer saved earlier. The student means to carry on from the end.
+    const untouched = !placed.current && el.selectionEnd === 0;
+    const start = untouched ? el.value.length : el.selectionStart;
+    const { value, caret } = change(el.value, start, untouched ? start : el.selectionEnd);
+    placed.current = true;
+    if (value === el.value) return;
+    el.value = value;
+    el.setSelectionRange(caret, caret);
+    // Where the box does not grow with its text, keep the end in sight.
+    if (caret === value.length) el.scrollTop = el.scrollHeight;
+    read(el, inputType);
+  };
+
   return (
-    <Textarea
-      aria-labelledby={labelledBy}
-      defaultValue={initial && "text" in initial ? initial.text : ""}
-      readOnly={!recorder || locked}
-      rows={rows}
-      maxLength={LIMITS.answerChars}
-      dir="auto" spellCheck={false} autoComplete="off" autoCorrect="off" autoCapitalize="sentences"
-      // The box grows with its text (field-sizing), and then `rows` is not
-      // read, so the lines the paper gives are set as a height too.
-      style={{ minHeight: `calc(${rows} * 1.6em + 1.25rem)` }}
-      className="border-ink-3 bg-white py-2.5 font-sans text-base leading-[1.6] md:text-base dark:bg-white"
-      onInput={(e) => read(e.currentTarget, (e.nativeEvent as InputEvent).inputType ?? "")}
-      onCompositionEnd={(e) => read(e.currentTarget, "insertCompositionText")}
-      onFocus={() => recorder?.record("focus", id)}
-      onBlur={(e) => {
-        read(e.currentTarget, "");
-        recorder?.record("blur", id);
-      }}
-      onPaste={(e) => {
-        const text = e.clipboardData.getData("text/plain");
-        recorder?.record("paste", id, { text: text.slice(0, LIMITS.pasteChars), len: text.length });
-      }}
-      onDrop={(e) => {
-        const text = e.dataTransfer.getData("text/plain");
-        recorder?.record("drop", id, { text: text.slice(0, LIMITS.copyChars) });
-      }}
-      onCopy={(e) => recorder?.record("copy", id, selected(e.currentTarget))}
-      onCut={(e) => recorder?.record("cut", id, selected(e.currentTarget))}
-    />
+    <div className="space-y-1">
+      <Textarea
+        ref={box}
+        aria-labelledby={labelledBy}
+        defaultValue={initial && "text" in initial ? initial.text : ""}
+        readOnly={!recorder || locked}
+        rows={rows}
+        maxLength={LIMITS.answerChars}
+        dir="auto" spellCheck={false} autoComplete="off" autoCorrect="off" autoCapitalize="sentences"
+        // The box grows with its text (field-sizing), and then `rows` is not
+        // read, so the lines the paper gives are set as a height too.
+        style={{ minHeight: `calc(${rows} * 1.6em + 1.25rem)` }}
+        className="border-ink-3 bg-white py-2.5 font-sans text-base leading-[1.6] md:text-base dark:bg-white"
+        onInput={(e) => read(e.currentTarget, (e.nativeEvent as InputEvent).inputType ?? "")}
+        onCompositionEnd={(e) => read(e.currentTarget, "insertCompositionText")}
+        onFocus={() => {
+          placed.current = true;
+          recorder?.record("focus", id);
+        }}
+        onBlur={(e) => {
+          read(e.currentTarget, "");
+          recorder?.record("blur", id);
+        }}
+        onPaste={(e) => {
+          const text = e.clipboardData.getData("text/plain");
+          recorder?.record("paste", id, { text: text.slice(0, LIMITS.pasteChars), len: text.length });
+        }}
+        onDrop={(e) => {
+          const text = e.dataTransfer.getData("text/plain");
+          recorder?.record("drop", id, { text: text.slice(0, LIMITS.copyChars) });
+        }}
+        onCopy={(e) => recorder?.record("copy", id, selected(e.currentTarget))}
+        onCut={(e) => recorder?.record("cut", id, selected(e.currentTarget))}
+      />
+      <SitArabicKeys
+        disabled={!recorder || locked}
+        onInsert={(text) => press((value, start, end) => insertAt(value, start, end, text), "insertText")}
+        onDelete={() => press(backspaceAt, "deleteContentBackward")}
+      />
+    </div>
   );
 }
 

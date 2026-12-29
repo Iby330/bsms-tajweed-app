@@ -6,8 +6,8 @@ vi.mock("@/lib/exam-builder/queries", () => ({ loadPaper: vi.fn() }));
 import { loadPaper } from "@/lib/exam-builder/queries";
 import { currentProfile, supabaseServer } from "@/lib/supabase/server";
 import {
-  addCandidate, closeNow, createSitting, deleteSitting, letBackIn, openNow, pulseSitting, refreshSnapshot, removeCandidate,
-  reopen, setOpensAt,
+  addCandidate, closeNow, createSitting, deleteSitting, letBackIn, openNow, pulseSitting, refreshSnapshot, releaseScores,
+  removeCandidate, reopen, setMark, setOpensAt, withdrawScores,
 } from "./actions";
 
 type Call = { table: string; op: string; args: unknown[]; filters: unknown[][] };
@@ -33,7 +33,13 @@ function fakeDb(respond: (c: Call) => Reply) {
     };
     return b;
   };
-  return { db: { from: (table: string) => builder({ table, op: "select", args: [], filters: [] }) }, calls };
+  const from = (table: string) => builder({ table, op: "select", args: [], filters: [] });
+  const rpc = async (name: string, args: unknown) => {
+    const c: Call = { table: name, op: "rpc", args: [args], filters: [] };
+    calls.push(c);
+    return { data: null, error: null, ...respond(c) };
+  };
+  return { db: { from, rpc }, calls };
 }
 
 const ME = "11111111-1111-4111-8111-111111111111";
@@ -80,15 +86,16 @@ describe("who may", () => {
     const all = [
       createSitting(PAPER), setOpensAt(SITTING, null), openNow(SITTING), closeNow(SITTING), reopen(SITTING), refreshSnapshot(SITTING),
       deleteSitting(SITTING), pulseSitting(SITTING), addCandidate(SITTING, "Ali"), removeCandidate(STUDENT), letBackIn(STUDENT),
+      releaseScores(SITTING), withdrawScores(SITTING), setMark(STUDENT, Q, 1),
     ];
     for (const res of await Promise.all(all)) expect(res).toEqual({ ok: false, error: "Teachers only." });
-    for (const res of await Promise.all([createSitting("x"), openNow("x"), addCandidate("x", "Ali"), letBackIn("x")])) expect(res.ok).toBe(false);
+    for (const res of await Promise.all([createSitting("x"), openNow("x"), addCandidate("x", "Ali"), letBackIn("x"), setMark("x", Q, 1), setMark(STUDENT, "x", 1)])) expect(res.ok).toBe(false);
     expect(calls).toHaveLength(0);
   });
 
   it("says a sitting is not there when row level security hides it", async () => {
     as(TEACHER, () => ({ data: [] }));
-    for (const act of [openNow, closeNow, reopen, deleteSitting]) await expect(act(SITTING)).resolves.toEqual({ ok: false, error: GONE });
+    for (const act of [openNow, closeNow, reopen, deleteSitting, withdrawScores]) await expect(act(SITTING)).resolves.toEqual({ ok: false, error: GONE });
   });
 });
 
@@ -127,7 +134,9 @@ describe("opening and closing", () => {
     await reopen(SITTING);
     const at = NOW.toISOString();
     expect(calls.map((c) => c.args[0])).toEqual([
-      { opens_at: at, closed_at: null, updated_at: at }, { closed_at: at, updated_at: at }, { closed_at: null, updated_at: at },
+      { opens_at: at, closed_at: null, released_at: null, updated_at: at },
+      { closed_at: at, updated_at: at },
+      { closed_at: null, released_at: null, updated_at: at },
     ]);
   });
 
@@ -144,6 +153,72 @@ describe("opening and closing", () => {
     expect((await setOpensAt(SITTING, "soon")).ok).toBe(false);
     await expect(setOpensAt(SITTING, "2026-12-29T18:00:00Z")).resolves.toMatchObject({ ok: false, error: expect.stringContaining("already started") });
     expect(writes(calls)).toHaveLength(0);
+  });
+});
+
+describe("releasing scores", () => {
+  it("releases only a closed exam, by a condition in the update itself, and takes them back", async () => {
+    const calls = as(TEACHER, world());
+    await expect(releaseScores(SITTING)).resolves.toEqual({ ok: true });
+    await expect(withdrawScores(SITTING)).resolves.toEqual({ ok: true });
+    expect(calls.map((c) => (c.args[0] as { released_at: unknown }).released_at)).toEqual([NOW.toISOString(), null]);
+    expect(calls[0].filters).toContainEqual(["not", "closed_at", "is", null]);
+  });
+
+  it("says why not", async () => {
+    as(TEACHER, (c) => ({ data: c.op === "update" ? [] : { id: SITTING } }));
+    await expect(releaseScores(SITTING)).resolves.toEqual({ ok: false, error: "Close the exam before you release the scores." });
+    as(TEACHER, (c) => ({ data: c.op === "update" ? [] : null }));
+    await expect(releaseScores(SITTING)).resolves.toEqual({ ok: false, error: GONE });
+  });
+});
+
+describe("setMark", () => {
+  const MCQ = "66666666-6666-4666-8666-666666666666";
+  const TABLE = "77777777-7777-4777-8777-777777777777";
+  const AYAH = "88888888-8888-4888-8888-888888888888";
+  const it_ = (id: string, section_id: string, kind: string, marks: number) =>
+    ({ id, section_id, position: 1, kind, marks, prompt: "", prompt_images: [], prompt_quran: null, options: [{ text: "a", correct: true }], select_many: false, answer: null, answer_lines: 0 });
+  const snapshot = {
+    paper: {},
+    sections: [
+      { id: "a", position: 1, title: "Section A", kind: "questions", practical: null },
+      { id: "b", position: 2, title: "Practical: recitation", kind: "questions", practical: null },
+      { id: TABLE, position: 3, title: "Hifdh", kind: "practical", practical: { rows: 3, marks: 9, columns: ["Fluency"] } },
+    ],
+    items: [it_(Q, "a", "short", 2), it_(MCQ, "a", "mcq", 1), it_(AYAH, "b", "short", 1)],
+  };
+  const exam = (c: Call): Reply => {
+    if (c.op === "rpc") return { data: STUDENT };
+    return { data: c.table === "exam_sittings" ? { snapshot } : { sitting_id: SITTING } };
+  };
+
+  it("sends one mark to be merged by the database, and nothing else", async () => {
+    const calls = as(TEACHER, exam);
+    for (const [id, marks] of [[Q, 1.5], [Q, 0], [Q, null], [AYAH, 1], [TABLE, 9]] as const) {
+      await expect(setMark(STUDENT, id, marks)).resolves.toEqual({ ok: true });
+    }
+    expect(writes(calls).map((c) => [c.table, c.args[0]])).toEqual(
+      [[Q, 1.5], [Q, 0], [Q, null], [AYAH, 1], [TABLE, 9]].map(([p_item, p_marks]) => ["exam_sitting_set_mark", { p_candidate: STUDENT, p_item, p_marks }]),
+    );
+  });
+
+  it("refuses a mark that does not fit, multiple choice, and a question that is not on the paper", async () => {
+    const calls = as(TEACHER, exam);
+    for (const bad of [2.5, -1, 0.25, NaN, "1" as never, undefined as never]) {
+      await expect(setMark(STUDENT, Q, bad)).resolves.toEqual({ ok: false, error: "Use 0 to 2, in whole or half marks." });
+    }
+    await expect(setMark(STUDENT, MCQ, 1)).resolves.toEqual({ ok: false, error: "Multiple choice is marked for you." });
+    await expect(setMark(STUDENT, PAPER, 1)).resolves.toEqual({ ok: false, error: "That question isn't on this exam." });
+    expect(writes(calls)).toHaveLength(0);
+  });
+
+  it("changes nothing for a student who is not the caller's", async () => {
+    const calls = as(TEACHER);
+    await expect(setMark(STUDENT, Q, 1)).resolves.toMatchObject({ ok: false });
+    expect(writes(calls)).toHaveLength(0);
+    as(TEACHER, (c) => (c.op === "rpc" ? { data: null } : exam(c)));
+    await expect(setMark(STUDENT, Q, 1)).resolves.toMatchObject({ ok: false });
   });
 });
 
@@ -201,21 +276,26 @@ describe("students", () => {
 
 describe("pulseSitting", () => {
   it("reads past the 1,000 row cap, then only what is new, and does not count an answer ahead of its record", async () => {
+    const PULSED = {
+      paper: {}, sections: [{ id: "s1", position: 1, title: "A", kind: "questions", practical: null }],
+      items: [{ id: Q, section_id: "s1", position: 1, kind: "short", marks: 2, prompt: "", prompt_images: [], prompt_quran: null, options: null, select_many: false, answer: "SECRET", answer_lines: 1 }],
+    };
     const PASTE = "x".repeat(25);
     const row = (seq: number, type: string, data: object) => ({ seq, item_id: Q, type, data, client_at: "2026-12-28T17:00:00Z" });
     const log = Array.from({ length: 1200 }, (_, i) => row(i + 1, "focus", {}));
     log.push(row(1201, "paste", { text: PASTE, len: 25 }));
     const calls = as(TEACHER, (c) => {
-      if (c.table === "exam_sittings") return { data: { id: SITTING, title: "T", opens_at: "2026-12-28T17:00:00Z", closed_at: null, paper_id: PAPER } };
+      if (c.table === "exam_sittings") return { data: { id: SITTING, title: "T", opens_at: "2026-12-28T17:00:00Z", closed_at: null, released_at: null, paper_id: PAPER, snapshot: PULSED } };
       if (c.table === "exam_sitting_candidates") {
-        return { data: [{ id: STUDENT, name: "Ali", token: "t", started_at: "2026-12-28T17:00:00Z", submitted_at: null, last_seen_at: null, answers: { [Q]: { text: "ahead of its record" } } }] };
+        return { data: [{ id: STUDENT, name: "Ali", token: "t", started_at: "2026-12-28T17:00:00Z", submitted_at: null, last_seen_at: null, answers: { [Q]: { text: "ahead of its record" } }, marks: { [Q]: 1.5 } }] };
       }
       const after = c.filters.find((f) => f[0] === "gt")![2] as number;
       const [, from, to] = c.filters.find((f) => f[0] === "range") as [string, number, number];
       return { data: log.filter((e) => e.seq > after).slice(from, to + 1) };
     });
     const first = await pulseSitting(SITTING);
-    expect(first).toMatchObject({ ok: true, live: { state: "open", now: NOW.getTime(), candidates: [{ state: "sitting", answered: 1, flagCount: 1 }] } });
+    expect(JSON.stringify(first)).not.toContain("SECRET");
+    expect(first).toMatchObject({ ok: true, live: { state: "open", now: NOW.getTime(), candidates: [{ state: "sitting", answered: 1, flagCount: 1, score: { awarded: 1.5, available: 2, unmarked: 0 } }] } });
     expect(calls.filter((c) => c.table === "exam_sitting_events")).toHaveLength(2);
 
     calls.length = 0;

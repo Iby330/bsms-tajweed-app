@@ -5,7 +5,7 @@
  */
 import type { Database, Json } from "@/lib/database.types";
 import { toPaperItem, toSection, type ItemRow, type SectionRow } from "@/lib/exam-builder/parse";
-import { SIT_EVENT_TYPES, type Answers, type SitEvent, type SitEventType, type Snapshot } from "./types";
+import { SIT_EVENT_TYPES, type Answers, type Marks, type SitEvent, type SitEventType, type Snapshot } from "./types";
 
 type EventCols = Pick<
   Database["public"]["Tables"]["exam_sitting_events"]["Row"],
@@ -46,6 +46,12 @@ export function parseAnswers(v: Json): Answers {
     }
   }
   return out;
+}
+
+/** Numbers only. Whether one fits its question is `markOf`'s to say. */
+export function parseMarks(v: Json): Marks {
+  if (!isObject(v)) return {};
+  return Object.fromEntries(Object.entries(v).filter((e): e is [string, number] => typeof e[1] === "number"));
 }
 
 const TYPES: ReadonlySet<string> = new Set(SIT_EVENT_TYPES);

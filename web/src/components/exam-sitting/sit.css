@@ -11,3 +11,17 @@ html:has(.sit-bar) {
   scroll-padding-top: calc(5rem + env(safe-area-inset-top, 0px));
   scroll-padding-bottom: 2rem;
 }
+
+/* The Arabic keyboard. Its longest row is 12 keys, so on a phone it runs to
+   the edges of the sheet (px-4 there) to give each one the most room. */
+.sit-keys {
+  margin-inline: -1rem;
+  padding-inline: 2px;
+}
+@media (width >= 40rem) {
+  .sit-keys {
+    max-width: 38rem;
+    margin-inline: 0;
+    padding-inline: 0.5rem;
+  }
+}

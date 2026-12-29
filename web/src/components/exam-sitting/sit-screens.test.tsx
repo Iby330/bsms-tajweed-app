@@ -73,8 +73,9 @@ describe("SitStart", () => {
 
   it("starts only when the button is pressed", async () => {
     const page = start();
-    expect(page.textContent).toContain("everything you type, paste, delete and change");
-    for (const t of ["anything you copy", "size of the window", "second screen", "screenshot", "print"]) expect(page.textContent).toContain(t);
+    expect(page.textContent).toContain("Your answers save by themselves as you write.");
+    expect(page.textContent).not.toMatch(/record|paste|screenshot|second screen/i);
+    expect(page.textContent).toContain("There is an Arabic keyboard under each written answer box");
     expect(page.textContent).not.toMatch(/hidden/i);
     expect(fetchMock).not.toHaveBeenCalled();
     reply = { ...still, state: "open", candidate: "sitting" };

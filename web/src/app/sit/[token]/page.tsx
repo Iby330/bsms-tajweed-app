@@ -9,7 +9,8 @@ import { SitStart } from "@/components/exam-sitting/sit-start";
 import { screenFor } from "@/components/exam-sitting/sit-text";
 import { loadQuranSnippets } from "@/lib/exam-builder/quran";
 import type { SnippetWord } from "@/lib/exam-builder/quran-lines";
-import { candidateByToken, lastSeqOf, signSittingImages } from "@/lib/exam-sitting/public";
+import { studentScores } from "@/lib/exam-sitting/marking";
+import { candidateByToken, lastSeqOf, markingOf, signSittingImages } from "@/lib/exam-sitting/public";
 import { imagePaths, quranRefs, studentPaper } from "@/lib/exam-sitting/snapshot";
 import { candidateState, sittingState } from "@/lib/exam-sitting/state";
 import { BRAND_LOGO } from "@/lib/theme/brand";
@@ -30,7 +31,9 @@ export const metadata: Metadata = {
  *
  * The rows hold the answers and the token, so each screen is handed the plain
  * fields it shows. Only the exam itself gets the paper, only through
- * `studentPaper()`, and only once the student has started.
+ * `studentPaper()`, and only once the student has started. Marks are read only
+ * for a closed exam, and only what `studentScores()` allows goes out: nothing
+ * at all until the teacher has released them.
  */
 export default async function SitPage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
@@ -49,12 +52,20 @@ export default async function SitPage({ params }: { params: Promise<{ token: str
 
   switch (screenFor(state, who)) {
     case "closed":
-    case "handed-in":
+    case "handed-in": {
+      // Someone who never started has no scores to see.
+      const marking = state === "closed" && who !== "waiting"
+        ? await markingOf(sitting.id, candidateId).catch(without<Partial<Awaited<ReturnType<typeof markingOf>>>>("scores"))
+        : {};
+      const scores = studentScores(sitting.snapshot, candidate.answers, marking.marks ?? {}, {
+        closed: state === "closed", releasedAt: marking.releasedAt ?? null,
+      });
       return (
         <Shell>
-          <SitEnded token={token} candidateId={candidateId} title={title} name={name} sitting={state} candidate={who} opensAt={opensAt} />
+          <SitEnded token={token} candidateId={candidateId} title={title} name={name} sitting={state} candidate={who} opensAt={opensAt} scores={scores} />
         </Shell>
       );
+    }
     case "locked":
       return (
         <Shell>

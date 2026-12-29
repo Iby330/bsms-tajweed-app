@@ -1167,6 +1167,7 @@ export type Database = {
           created_at: string
           id: string
           last_seen_at: string | null
+          marks: Json
           name: string
           sitting_id: string
           started_at: string | null
@@ -1180,6 +1181,7 @@ export type Database = {
           created_at?: string
           id?: string
           last_seen_at?: string | null
+          marks?: Json
           name: string
           sitting_id: string
           started_at?: string | null
@@ -1193,6 +1195,7 @@ export type Database = {
           created_at?: string
           id?: string
           last_seen_at?: string | null
+          marks?: Json
           name?: string
           sitting_id?: string
           started_at?: string | null
@@ -1245,6 +1248,7 @@ export type Database = {
           id: string
           opens_at: string | null
           paper_id: string | null
+          released_at: string | null
           snapshot: Json
           title: string
           updated_at: string
@@ -1256,6 +1260,7 @@ export type Database = {
           id?: string
           opens_at?: string | null
           paper_id?: string | null
+          released_at?: string | null
           snapshot: Json
           title: string
           updated_at?: string
@@ -1267,6 +1272,7 @@ export type Database = {
           id?: string
           opens_at?: string | null
           paper_id?: string | null
+          released_at?: string | null
           snapshot?: Json
           title?: string
           updated_at?: string
@@ -3024,6 +3030,10 @@ export type Database = {
       exam_sitting_save: {
         Args: { p_answers: Json; p_candidate: string }
         Returns: undefined
+      }
+      exam_sitting_set_mark: {
+        Args: { p_candidate: string; p_item: string; p_marks: number | null }
+        Returns: string | null
       }
       get_homework_for_student: { Args: { hw_id: string }; Returns: Json }
       homework_due_for: {

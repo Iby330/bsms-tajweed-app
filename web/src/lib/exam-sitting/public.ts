@@ -3,10 +3,11 @@ import type { Json } from "@/lib/database.types";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { clientTime, decideSync } from "./public-rules";
 import type { ItemShape } from "./events";
+import { parseMarks } from "./rows";
 import { studentPaper } from "./snapshot";
 import { candidateState, sittingState } from "./state";
 import { isToken } from "./token";
-import type { Answers, CandidateRow, SittingRow, Snapshot, SyncResponse } from "./types";
+import type { Answers, CandidateRow, Marks, SittingRow, Snapshot, SyncResponse } from "./types";
 
 /**
  * The student's side of an online sitting. There is no session: the token in
@@ -15,24 +16,46 @@ import type { Answers, CandidateRow, SittingRow, Snapshot, SyncResponse } from "
  * token, and must not be handed to a client component.
  */
 
-export type Found = { sitting: SittingRow; candidate: CandidateRow };
+/** Without the marks or their release, so nothing that starts from the token can pass them on. See `markingOf`. */
+export type Found = { sitting: Omit<SittingRow, "released_at">; candidate: Omit<CandidateRow, "marks"> };
+
+// Named one by one, never "*": a column added later stays out until someone adds it here.
+const SITTING = "id, paper_id, created_by, title, snapshot, opens_at, closed_at, created_at, updated_at";
+const CANDIDATE =
+  "id, sitting_id, name, token, started_at, submitted_at, last_seen_at, answers, active_page, user_agent, created_at";
 
 /** Whose link this is. Null for nobody's; throws when the database cannot say. */
 export async function candidateByToken(token: string): Promise<Found | null> {
   if (!isToken(token)) return null;
   const db = supabaseAdmin();
   const { data: candidate, error } = await db
-    .from("exam_sitting_candidates").select("*").eq("token", token).maybeSingle();
+    .from("exam_sitting_candidates").select(CANDIDATE).eq("token", token).maybeSingle();
   if (error) throw error;
   if (!candidate) return null;
   const { data: sitting, error: sittingError } = await db
-    .from("exam_sittings").select("*").eq("id", candidate.sitting_id).maybeSingle();
+    .from("exam_sittings").select(SITTING).eq("id", candidate.sitting_id).maybeSingle();
   if (sittingError) throw sittingError;
   if (!sitting) return null;
   return {
     sitting: { ...sitting, snapshot: sitting.snapshot as unknown as Snapshot },
     candidate: { ...candidate, answers: (candidate.answers ?? {}) as unknown as Answers },
   };
+}
+
+/**
+ * A candidate's marks and when they were released. Only for the student's page,
+ * once the exam is closed, and only to hand to `studentScores()`. Until they are
+ * released the marks are not even read.
+ */
+export async function markingOf(sittingId: string, candidateId: string): Promise<{ marks: Marks; releasedAt: string | null }> {
+  const db = supabaseAdmin();
+  const { data: sitting, error } = await db.from("exam_sittings").select("released_at").eq("id", sittingId).maybeSingle();
+  if (error) throw error;
+  if (!sitting?.released_at) return { marks: {}, releasedAt: null };
+  const { data: candidate, error: marksError } = await db
+    .from("exam_sitting_candidates").select("marks").eq("id", candidateId).maybeSingle();
+  if (marksError) throw marksError;
+  return { marks: parseMarks(candidate?.marks ?? null), releasedAt: sitting.released_at };
 }
 
 /** The highest event seq held for a candidate, 0 for none. */
