@@ -39,7 +39,7 @@ insert into questions (homework_id, position, qtype, scoring, prompt, points, is
 select id, 6, 'text', 'exact', $q$Which letter is produced by the slight backward movement of the epiglottis?$q$, 1, false, false, null, $q$[{"id":"c1","desc":"ح","marks":1}]$q$::jsonb, false
   from homeworks where number = 402;
 insert into questions (homework_id, position, qtype, scoring, prompt, points, is_bonus, is_task, options, rubric, needs_key)
-select id, 7, 'text', 'exact', $q$State how the letter خ is produced.$q$, 1, false, false, null, $q$[{"id":"c1","desc":"The back of the tongue is raised to the soft palate without touching it, leaving a small gap","marks":1}]$q$::jsonb, false
+select id, 7, 'text', 'exact', $q$State how the letter خ is produced.$q$, 1, false, false, null, $q$[{"id":"c1","desc":"The back of the tongue is raised to the soft palate without touching/with a small gap","marks":1}]$q$::jsonb, false
   from homeworks where number = 402;
 insert into questions (homework_id, position, qtype, scoring, prompt, points, is_bonus, is_task, options, rubric, needs_key)
 select id, 8, 'text', 'manual', $q$Record yourself here reciting this ayah from Surah Āl ʿImrān (3:8), where the غ and the ق can be mixed. Keep the two letters clearly apart.

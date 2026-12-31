@@ -75,7 +75,7 @@
      "prompt": "State how the letter خ is produced.",
      "points": 1,
      "rubric": [
-      { "desc": "The back of the tongue is raised to the soft palate without touching it, leaving a small gap", "marks": 1 }
+      { "desc": "The back of the tongue is raised to the soft palate without touching/with a small gap", "marks": 1 }
      ]
     },
     {
