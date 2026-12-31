@@ -74,11 +74,27 @@
  *    Then confirm with a separate read-only --probe (`select count(*) …`
  *    on the rows the test wrote) that nothing was left behind.
  */
+import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, statSync } from "node:fs";
-import { basename, resolve } from "node:path";
+import { basename, dirname, resolve } from "node:path";
 
 const ROOT = resolve(import.meta.dirname, "..");
 const PROJECT_REF = "ssqeakiutclbiwizrchh";
+
+/**
+ * .env is git-ignored, so a linked worktree (.claude/worktrees/<name>) has none
+ * and this script died there with ENOENT whatever the cwd. Fall back to the main
+ * checkout's .env, found through the .git directory all worktrees share.
+ */
+function envPath(): string {
+  const own = resolve(ROOT, ".env");
+  if (existsSync(own)) return own;
+  const gitDir = execFileSync("git", ["rev-parse", "--path-format=absolute", "--git-common-dir"], {
+    cwd: ROOT,
+    encoding: "utf8",
+  }).trim();
+  return resolve(dirname(gitDir), ".env");
+}
 
 /**
  * Read .env into a map.
@@ -98,7 +114,7 @@ const PROJECT_REF = "ssqeakiutclbiwizrchh";
  */
 function loadEnv(): Record<string, string> {
   return Object.fromEntries(
-    readFileSync(resolve(ROOT, ".env"), "utf8")
+    readFileSync(envPath(), "utf8")
       .split("\n")
       .filter((l) => l.includes("=") && !l.trim().startsWith("#"))
       .map((l) => {
