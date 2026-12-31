@@ -555,8 +555,7 @@ export function termIndex(
   // someone else's, so there is no "rest" to show.
   //
   // With one, "rest" is COURSE-based, not block-based, because a course with
-  // no content yet (the new Ṣifāt) has no catalogue block
-  // at all to find — there are no rows for `buildCatalogue` to fold it from.
+  // no content yet has no catalogue block at all to find — there are no rows for `buildCatalogue` to fold it from.
   // So the source of truth here is `COURSES`, the syllabus's own list of
   // every named course, not the catalogue: for each one this reader's plan
   // never mentions, make a tile — borrowing the catalogue's art and shape
@@ -613,7 +612,7 @@ export function termIndex(
               opensAt: null, started: false, fullyOpen: false,
             };
         // Another class's plan names it, so it is running this year even
-        // with nothing in the app yet (the new Ṣifāt).
+        // with nothing in the app yet.
         const reason = taughtSomewhere.has(key) ? "elsewhere" as const : "not-running" as const;
         return { id: `rest ${key}`, block, href: null, reason };
       });

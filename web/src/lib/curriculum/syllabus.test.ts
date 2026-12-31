@@ -52,12 +52,12 @@ describe("COURSES", () => {
     expect(new Set(sources).size).toBe(sources.length);
   });
 
-  it("marks the one course the app holds no content for", () => {
+  it("names no course the app holds no content for", () => {
     const empty = Object.entries(COURSES)
       .filter(([, c]) => c.source === null)
       .map(([k]) => k)
       .sort();
-    expect(empty).toEqual(["sifaat_new"]);
+    expect(empty).toEqual([]);
   });
 });
 
@@ -90,6 +90,7 @@ describe("CLASS_GROUP", () => {
 describe("coursesForTerm", () => {
   it("reads a class's plan for a term", () => {
     expect(coursesForTerm("Masjid An-Nabawi", 1)).toEqual(["ghunna", "mudood", "sifaat_old"]);
+    expect(coursesForTerm("Masjid An-Nabawi", 2)).toEqual(["behind_the_harf"]);
     expect(coursesForTerm("Masjid Al-Haram", 2)).toEqual(["sifaat_old"]);
     expect(coursesForTerm("Masjid Quba", 3)).toEqual(["mudood", "mabadi"]);
   });

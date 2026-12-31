@@ -327,12 +327,12 @@ describe("termIndex", () => {
     const { rest } = termIndex(cat(NOW), tree, true);
     // Group 2 takes Ghunna (Term 1) and Mudūd (Term 3): neither shows up here.
     // Everything else COURSES names does — "Ṣifāt", "Mabādi'" and "Umm
-    // al-Kitāb" all have rows somewhere in the catalogue; "Ṣifāt series",
+    // al-Kitāb" all have rows somewhere in the catalogue;
     // "Behind the Harf" and "Qāʿidah Nūrāniyyah" have none at all, which used
     // to mean no tile for them (the live bug this fixes) — and still get one,
     // by COURSES' own label, not whatever topic name a shared block carries.
     expect(rest.map((t) => t.block.label)).toEqual([
-      "Ṣifāt", "Mabādi'", "Umm al-Kitāb", "Ṣifāt series", "Qāʿidah Nūrāniyyah", "Behind the Harf",
+      "Ṣifāt", "Mabādi'", "Umm al-Kitāb", "Qāʿidah Nūrāniyyah", "Behind the Harf",
     ]);
     expect(rest.some((t) => t.block.series === "ghunna" || t.block.series === "mudood")).toBe(false);
     // A course owns the empty block of the series its lessons will live
@@ -342,7 +342,6 @@ describe("termIndex", () => {
     // Another class's plan names every course, empty or not, so none reads as
     // off this year.
     const reasonOf = (label: string) => rest.find((t) => t.block.label === label)?.reason;
-    expect(reasonOf("Ṣifāt series")).toBe("elsewhere");
     expect(reasonOf("Behind the Harf")).toBe("elsewhere");
   });
 

@@ -353,11 +353,10 @@ export default async function TeacherHomework({
     bySeries.set(group, list);
   }
 
-  // A course the class takes that has no homework in the app at all — Qāʿidah
-  // Nūrāniyyah, Behind the Harf, the new Ṣifāt, and Umm al-Kitāb, which has nine
-  // lessons and no homework. It gets an empty folder rather than vanishing:
-  // Masjid Al-Aqsa's entire year is courses like these, and a blank screen
-  // would read as the app being broken rather than as content not existing.
+  // A course the class takes that has no homework in the app at all, such as
+  // one whose first homework is not written yet. It gets an empty folder rather
+  // than vanishing: a class's whole term can be courses like these, and a blank
+  // screen would read as the app being broken rather than as content not existing.
   if (useSyllabus) {
     for (const sc of scheduledByCourse.values()) {
       let bySeries = byTerm.get(sc.termId);

@@ -1,0 +1,99 @@
+{
+ "_source": "Pasted by the owner, 2026-12-31 (Behind the Harf, Episode 2: al-jawf and al-ḥalq). Marks are the teacher's. Question 4 asks for the letters but the answer given names only the three makhārij: the letters in the mark scheme are added here, for the teachers to confirm. Question 9 has no marks in the source, so it is an unmarked recording until a teacher says otherwise.",
+ "papers": [
+  {
+   "number": 402,
+   "series": "behind_the_harf",
+   "course": "behind_the_harf",
+   "ordinal": 2,
+   "term": 2,
+   "term1_week": 2,
+   "title": "Al-Jawf and Al-Ḥalq",
+   "questions": [
+    {
+     "n": 1,
+     "format": "short",
+     "prompt": "What is the name of the type of makhraj that al-jawf has?",
+     "points": 1,
+     "rubric": [
+      { "desc": "An estimated articulation point (makhraj muqaddar)", "marks": 1 }
+     ]
+    },
+    {
+     "n": 2,
+     "format": "short",
+     "prompt": "How do we stop nasal involvement when producing the alif sound in al-jawf?",
+     "points": 1,
+     "rubric": [
+      { "desc": "Open the mouth sufficiently to let the air pass", "marks": 1 }
+     ]
+    },
+    {
+     "n": 3,
+     "format": "short",
+     "prompt": "State how the ي sound is produced in al-jawf.",
+     "points": 3,
+     "rubric": [
+      { "desc": "The middle of the tongue is raised", "marks": 1 },
+      { "desc": "The jaw is lowered", "marks": 1 },
+      { "desc": "Enough tension is produced", "marks": 1 }
+     ]
+    },
+    {
+     "n": 4,
+     "format": "short",
+     "prompt": "State the 3 makhārij within al-ḥalq and their letters.",
+     "points": 3,
+     "rubric": [
+      { "desc": "Aqṣā al-ḥalq, the deepest part of the throat: ء and ه", "marks": 1 },
+      { "desc": "Wasaṭ al-ḥalq, the middle of the throat: ع and ح", "marks": 1 },
+      { "desc": "Adnā al-ḥalq, the nearest part of the throat: غ and خ", "marks": 1 }
+     ]
+    },
+    {
+     "n": 5,
+     "format": "short",
+     "prompt": "What mistakes can be made when pronouncing the ء?",
+     "points": 2,
+     "rubric": [
+      { "desc": "Tasheel: not closing the vocal cords properly", "marks": 1 },
+      { "desc": "Creating qalqalah: exaggerating the release after closing the vocal cords", "marks": 1 }
+     ]
+    },
+    {
+     "n": 6,
+     "format": "short",
+     "prompt": "Which letter is produced by the slight backward movement of the epiglottis?",
+     "points": 1,
+     "rubric": [
+      { "desc": "ح", "marks": 1 }
+     ]
+    },
+    {
+     "n": 7,
+     "format": "short",
+     "prompt": "State how the letter خ is produced.",
+     "points": 1,
+     "rubric": [
+      { "desc": "The back of the tongue is raised to the soft palate", "marks": 1 }
+     ]
+    },
+    {
+     "n": 8,
+     "format": "short",
+     "prompt": "Which letter can be mistakenly combined with the letter غ, due to the closeness of its makhraj?",
+     "points": 1,
+     "rubric": [
+      { "desc": "ق", "marks": 1 }
+     ]
+    },
+    {
+     "n": 9,
+     "format": "voice",
+     "prompt": "Record yourself here reciting this ayah from Surah Āl ʿImrān (3:8), where the غ and the ق can be mixed. Keep the two letters clearly apart.\nرَبَّنَا لَا تُزِغْ قُلُوبَنَا بَعْدَ إِذْ هَدَيْتَنَا وَهَبْ لَنَا مِن لَّدُنكَ رَحْمَةً ۚ إِنَّكَ أَنتَ ٱلْوَهَّابُ",
+     "points": 0
+    }
+   ]
+  }
+ ]
+}

@@ -34,7 +34,6 @@ import type { TermId } from "@/lib/attendance/calendar";
 export type CourseKey =
   | "ghunna"
   | "sifaat_old"
-  | "sifaat_new"
   | "mudood"
   | "behind_the_harf"
   | "mabadi"
@@ -62,9 +61,6 @@ export const COURSES: Readonly<Record<CourseKey, Course>> = {
   mudood: { label: "Mudūd", source: { series: "tajweed", termId: 3 } },
   mabadi: { label: "Mabādi'", source: { series: "tfp", termId: 3 } },
   ummul_kitab: { label: "Umm al-Kitāb", source: { series: "umm_al_kitab", termId: 1 } },
-  // Not in the app yet. Named so a class's calendar can still say what it is
-  // being taught; they gain a source the moment the lessons are created.
-  sifaat_new: { label: "Ṣifāt series", source: null },
   qaidah: { label: "Qāʿidah Nūrāniyyah", source: { series: "qaidah", termId: 1 } },
   // The makhārij video series, "Makhārij series" and in Term 3 until 2026-12-22.
   // Each episode is held (0162) until the class's teacher puts it in a week.
@@ -91,8 +87,9 @@ export type GroupId = 1 | 2 | 3 | 4 | 5 | 6;
  */
 export const SYLLABUS: Readonly<Record<GroupId, Readonly<Record<TermId, CourseKey[]>>>> = {
   // Group 1 takes Ghunna, Mudūd and the existing Ṣifāt together in Term 1,
-  // several items a week (`class_course_items`); the new Ṣifāt stays in Term 2.
-  1: { 1: ["ghunna", "mudood", "sifaat_old"], 2: ["sifaat_new", "behind_the_harf"], 3: ["mabadi"] },
+  // several items a week (`class_course_items`). Term 2 is Behind the Harf alone
+  // since the empty "Ṣifāt series" was removed (owner, 2026-12-31; 0176).
+  1: { 1: ["ghunna", "mudood", "sifaat_old"], 2: ["behind_the_harf"], 3: ["mabadi"] },
   2: { 1: ["ghunna", "ummul_kitab"], 2: ["sifaat_old"], 3: ["mudood", "mabadi"] },
   3: { 1: ["ghunna", "ummul_kitab"], 2: ["sifaat_old"], 3: ["mudood", "mabadi"] },
   // Group 4 is the same as group 3, Mabādi' included: settled by the

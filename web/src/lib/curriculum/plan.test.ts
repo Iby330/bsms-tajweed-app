@@ -110,10 +110,10 @@ describe("planFromLessons", () => {
   });
 
   it("marks a course the app holds nothing for as missing, but still names it", () => {
-    // Group 1's Term 2 is sifaat (new), which does not exist.
-    const term2 = planFromLessons(ROWS, "Masjid An-Nabawi", tt, NOW)[2];
-    expect(term2[0].lessons[0]).toMatchObject({
-      courseLabel: "Ṣifāt series",
+    // Al-Aqsa's Term 1 starts with Qāʿidah, which ROWS has no lessons for.
+    const term1 = planFromLessons(ROWS, "Masjid Al-Aqsa", tt, NOW)[1];
+    expect(term1[0].lessons[0]).toMatchObject({
+      courseLabel: "Qāʿidah Nūrāniyyah",
       index: 1,
       missing: true,
       href: null,
