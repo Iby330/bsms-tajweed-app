@@ -1,0 +1,14 @@
+/* Review-only parts. Everything else on the page is the app's own stylesheet. */
+#root { display: contents; }
+.review-banner {
+  position: relative; z-index: 3; background: var(--card); color: var(--foreground);
+  border-bottom: 1px solid var(--border); padding: 12px clamp(16px, 4.4vw, 52px);
+}
+.review-banner p { max-width: calc(1000px - 2 * clamp(16px, 4.4vw, 52px)); margin: 0 auto; font-size: 0.875rem; line-height: 1.5; }
+.review-only, .review-only:hover {
+  background: color-mix(in oklab, var(--brand) 16%, var(--card));
+  box-shadow: inset 4px 0 0 var(--brand);
+  gap: 10px;
+}
+.review-only .label { color: var(--ink-2); }
+.review-flag { border-top: 1px solid var(--border); padding-top: 10px; font-weight: 600; }

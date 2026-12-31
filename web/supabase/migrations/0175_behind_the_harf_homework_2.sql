@@ -27,7 +27,7 @@ insert into questions (homework_id, position, qtype, scoring, prompt, points, is
 select id, 2, 'text', 'exact', $q$How do we stop nasal involvement when producing the alif sound in al-jawf?$q$, 1, false, false, null, $q$[{"id":"c1","desc":"Open the mouth sufficiently to let the air pass","marks":1}]$q$::jsonb, false
   from homeworks where number = 402;
 insert into questions (homework_id, position, qtype, scoring, prompt, points, is_bonus, is_task, options, rubric, needs_key)
-select id, 3, 'text', 'exact', $q$State how the ي sound is produced in al-jawf.$q$, 3, false, false, null, $q$[{"id":"c1","desc":"The middle of the tongue is raised","marks":1},{"id":"c2","desc":"The jaw is lowered","marks":1},{"id":"c3","desc":"Enough tension is produced","marks":1}]$q$::jsonb, false
+select id, 3, 'text', 'exact', $q$State how the yāʼ sound (يـ) is produced in al-jawf.$q$, 3, false, false, null, $q$[{"id":"c1","desc":"The middle of the tongue is raised","marks":1},{"id":"c2","desc":"The jaw is lowered","marks":1},{"id":"c3","desc":"Enough tension is produced","marks":1}]$q$::jsonb, false
   from homeworks where number = 402;
 insert into questions (homework_id, position, qtype, scoring, prompt, points, is_bonus, is_task, options, rubric, needs_key)
 select id, 4, 'text', 'exact', $q$State the 3 makhārij within al-ḥalq and their letters.$q$, 3, false, false, null, $q$[{"id":"c1","desc":"Aqṣā al-ḥalq, the deepest part of the throat: ء and ه","marks":1},{"id":"c2","desc":"Wasaṭ al-ḥalq, the middle of the throat: ع and ح","marks":1},{"id":"c3","desc":"Adnā al-ḥalq, the nearest part of the throat: غ and خ","marks":1}]$q$::jsonb, false
