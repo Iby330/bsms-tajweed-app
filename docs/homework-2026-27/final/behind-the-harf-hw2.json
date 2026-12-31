@@ -1,5 +1,5 @@
 {
- "_source": "Pasted by the owner, 2026-12-31 (Behind the Harf, Episode 2: al-jawf and al-ḥalq). Marks are the teacher's. Question 4 asks for the letters but the answer given names only the three makhārij: the letters in the mark scheme are added here, for the teachers to confirm. Question 9 has no marks in the source, so it is an unmarked recording until a teacher says otherwise.",
+ "_source": "Pasted by the owner, 2026-12-31 (Behind the Harf, Episode 2: al-jawf and al-ḥalq). Marks are the teacher's. Question 4 asks for the letters but the answer given names only the three makhārij: the letters in the mark scheme are added here, for the teachers to confirm. Question 8 (the recording) has no marks in the source, so it is an unmarked recording until a teacher says otherwise. The owner later removed the question on the letter confused with غ and added the small gap to the خ answer.",
  "papers": [
   {
    "number": 402,
@@ -75,20 +75,11 @@
      "prompt": "State how the letter خ is produced.",
      "points": 1,
      "rubric": [
-      { "desc": "The back of the tongue is raised to the soft palate", "marks": 1 }
+      { "desc": "The back of the tongue is raised to the soft palate without touching it, leaving a small gap", "marks": 1 }
      ]
     },
     {
      "n": 8,
-     "format": "short",
-     "prompt": "Which letter can be mistakenly combined with the letter غ, due to the closeness of its makhraj?",
-     "points": 1,
-     "rubric": [
-      { "desc": "ق", "marks": 1 }
-     ]
-    },
-    {
-     "n": 9,
      "format": "voice",
      "prompt": "Record yourself here reciting this ayah from Surah Āl ʿImrān (3:8), where the غ and the ق can be mixed. Keep the two letters clearly apart.\nرَبَّنَا لَا تُزِغْ قُلُوبَنَا بَعْدَ إِذْ هَدَيْتَنَا وَهَبْ لَنَا مِن لَّدُنكَ رَحْمَةً ۚ إِنَّكَ أَنتَ ٱلْوَهَّابُ",
      "points": 0

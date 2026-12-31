@@ -14,9 +14,9 @@ end $guard$;
 delete from submissions where homework_id in (select id from homeworks where number in (402));
 delete from questions where homework_id in (select id from homeworks where number in (402));
 
--- ── Homework 402: Al-Jawf and Al-Ḥalq (13 marks, 9 questions)
+-- ── Homework 402: Al-Jawf and Al-Ḥalq (12 marks, 8 questions)
 insert into homeworks (number, title, series, total_marks, is_graded, week_id, due_at, course_id, ordinal)
-select 402, $q$Al-Jawf and Al-Ḥalq$q$, 'behind_the_harf', 13, true, w.id, w.due_at, c.id, 2
+select 402, $q$Al-Jawf and Al-Ḥalq$q$, 'behind_the_harf', 12, true, w.id, w.due_at, c.id, 2
   from weeks w, courses c where w.term_id = 2 and w.number = 2 and c.key = 'behind_the_harf'
 on conflict (number) do update set title = excluded.title, series = excluded.series, total_marks = excluded.total_marks,
   is_graded = true, course_id = excluded.course_id, ordinal = excluded.ordinal;
@@ -39,13 +39,10 @@ insert into questions (homework_id, position, qtype, scoring, prompt, points, is
 select id, 6, 'text', 'exact', $q$Which letter is produced by the slight backward movement of the epiglottis?$q$, 1, false, false, null, $q$[{"id":"c1","desc":"ح","marks":1}]$q$::jsonb, false
   from homeworks where number = 402;
 insert into questions (homework_id, position, qtype, scoring, prompt, points, is_bonus, is_task, options, rubric, needs_key)
-select id, 7, 'text', 'exact', $q$State how the letter خ is produced.$q$, 1, false, false, null, $q$[{"id":"c1","desc":"The back of the tongue is raised to the soft palate","marks":1}]$q$::jsonb, false
+select id, 7, 'text', 'exact', $q$State how the letter خ is produced.$q$, 1, false, false, null, $q$[{"id":"c1","desc":"The back of the tongue is raised to the soft palate without touching it, leaving a small gap","marks":1}]$q$::jsonb, false
   from homeworks where number = 402;
 insert into questions (homework_id, position, qtype, scoring, prompt, points, is_bonus, is_task, options, rubric, needs_key)
-select id, 8, 'text', 'exact', $q$Which letter can be mistakenly combined with the letter غ, due to the closeness of its makhraj?$q$, 1, false, false, null, $q$[{"id":"c1","desc":"ق","marks":1}]$q$::jsonb, false
-  from homeworks where number = 402;
-insert into questions (homework_id, position, qtype, scoring, prompt, points, is_bonus, is_task, options, rubric, needs_key)
-select id, 9, 'text', 'manual', $q$Record yourself here reciting this ayah from Surah Āl ʿImrān (3:8), where the غ and the ق can be mixed. Keep the two letters clearly apart.
+select id, 8, 'text', 'manual', $q$Record yourself here reciting this ayah from Surah Āl ʿImrān (3:8), where the غ and the ق can be mixed. Keep the two letters clearly apart.
 رَبَّنَا لَا تُزِغْ قُلُوبَنَا بَعْدَ إِذْ هَدَيْتَنَا وَهَبْ لَنَا مِن لَّدُنكَ رَحْمَةً ۚ إِنَّكَ أَنتَ ٱلْوَهَّابُ$q$, 0, false, true, null, null, false
   from homeworks where number = 402;
 
